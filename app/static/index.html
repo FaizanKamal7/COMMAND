@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Engraving Ops</title>
+<link rel="icon" href="data:,">
+<style>
+:root{--bg:#e6ebea;--panel:#f7f9f8;--ink:#16211f;--soft:#566461;--line:#c3cdca;
+ --data:#4b6172;--ai:#0f6f73;--rule:#5d5a8a;--human:#9a5b00;--out:#2f6b3a;--bad:#a3271f;
+ --head:"Bahnschrift","DIN Alternate","Barlow Condensed","Segoe UI",sans-serif;--body:"Segoe UI",system-ui,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--body)}
+button,input,textarea,select{font:inherit;color:inherit}
+h1,h2,h3{font-family:var(--head);font-weight:600;line-height:1.2;margin:0}
+h1{font-size:20px}h2{font-size:24px}h3{font-size:17px}
+header{background:var(--ink);color:#eef3f1;display:flex;gap:8px 28px;align-items:center;padding:12px 24px;flex-wrap:wrap}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav button{background:none;border:0;border-radius:6px;padding:7px 13px;color:#b9c7c3;cursor:pointer}
+nav button[aria-current=page]{background:#2c3b38;color:#fff}
+.count{background:#f0b24a;color:#16211f;border-radius:9px;padding:0 7px;margin-left:6px;font-size:13px;font-weight:600}
+#mode{margin-left:auto;font-size:14px;color:#b9c7c3}
+main{max-width:1320px;margin:0 auto;padding:24px}
+.muted{color:var(--soft)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px}
+.picker{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+.picker button,.btn{background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:8px 15px;cursor:pointer}
+.picker button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+.btn.go{background:var(--ai);border-color:var(--ai);color:#fff;font-weight:600}
+.btn:hover{filter:brightness(.95)}.btn:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid #f0b24a;outline-offset:2px}
+label{display:block;font-size:14px;font-weight:600}
+input,textarea,select{width:100%;margin-top:4px;border:1px solid #93a19d;border-radius:6px;background:#fff;padding:8px 10px;font-weight:400}
+textarea{display:block;resize:vertical;min-height:64px}input,select{display:block;min-height:42px}
+#start{display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap;margin:14px 0 18px}
+#start label{flex:1 1 220px}#start label.wide{flex:2 1 340px}#start textarea{min-height:42px;height:42px}
+.canvas-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.canvas{position:relative;margin:0 auto}
+.canvas svg.edges{position:absolute;inset:0;width:100%;height:100%}
+.edge{fill:none;stroke:#b4c0bd;stroke-width:2}
+.edge.on{stroke:var(--ink)}
+.edge.live{stroke:var(--ai);stroke-width:3;stroke-dasharray:7 6;animation:run .6s linear infinite}
+@keyframes run{to{stroke-dashoffset:-13}}
+.node{position:absolute;width:140px;height:78px;text-align:left;background:#fff;border:1.5px solid var(--k);border-radius:9px;padding:9px 11px;cursor:pointer;color:var(--ink);line-height:1.25}
+.node .kind{display:block;font-size:12px;color:var(--k);font-weight:600;margin-bottom:3px}
+.node b{font:600 15px/1.2 var(--head)}
+.node .state{position:absolute;right:9px;top:8px;font-size:12px;font-weight:600}
+.node[aria-pressed=true]{box-shadow:0 0 0 3px color-mix(in srgb,var(--k) 30%,transparent)}
+.node.done{background:color-mix(in srgb,var(--k) 12%,#fff)}
+.node.running,.node.waiting{background:var(--k);color:#fff}.node.running .kind,.node.waiting .kind{color:#fff}
+.node.blocked,.node.failed,.node.rejected{--k:var(--bad)!important;background:#fbeae8}
+.node.skipped{opacity:.42;border-style:dashed}
+.legend{display:flex;gap:6px 18px;flex-wrap:wrap;font-size:14px;margin:12px 2px 20px}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;background:var(--k)}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:18px;align-items:start}
+dl{margin:12px 0 0;display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 16px}
+dt{color:var(--soft)}dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.runs{list-style:none;margin:10px 0 0;padding:0}
+.runs button{width:100%;display:flex;justify-content:space-between;gap:10px;background:none;border:0;border-top:1px solid var(--line);padding:9px 4px;cursor:pointer;text-align:left}
+.runs button:hover,.runs button[aria-pressed=true]{background:#e6ebea}
+.runs span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.st{font-size:14px;font-weight:600;white-space:nowrap}
+.st.waiting{color:var(--human)}.st.done{color:var(--out)}.st.blocked,.st.failed,.st.rejected{color:var(--bad)}.st.running{color:var(--ai)}
+.stack{display:grid;gap:16px}
+.card label{margin-top:12px}.card .row{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
+.warn{background:#fdf0d8;border:1px solid #dcb565;border-radius:7px;padding:9px 13px;margin:12px 0 0}
+.quote{background:#e6ebea;border-radius:7px;padding:10px 13px;margin:12px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.proof{display:block;width:100%;max-width:400px;margin-top:12px}
+.out pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;margin:10px 0 0}
+.out.done{opacity:.55}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px 16px;margin-top:12px;align-items:end}
+.grid .full{grid-column:1/-1}
+.head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:18px}.head p{margin:4px 0 0}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:8px;padding:11px 18px;max-width:90vw}
+#toast.bad{background:var(--bad)}
+@media(max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}main{padding:16px}#mode{margin-left:0}}
+@media(prefers-reduced-motion:reduce){.edge.live{animation:none}}
+</style>
+</head>
+<body>
+<header><h1>Engraving Ops</h1><nav id="nav" aria-label="Main"></nav><span id="mode"></span></header>
+<main id="main"></main>
+<div id="toast" role="status" hidden></div>
+<script>
+const KIND={data:'Your data',ai:'AI',rule:'Check',human:'You',out:'Result'};
+const STATUS={idle:'',running:'Running',done:'Done',waiting:'Waiting',blocked:'Stopped',failed:'Error',rejected:'Rejected',skipped:'Not needed'};
+const S={tab:'flows',flow:'content',run:null,node:null,data:null,edit:null};
+const $=q=>document.querySelector(q);
+// Text goes in as text nodes, so a customer message can never run as code.
+function el(tag,props={},...kids){const e=document.createElement(tag);
+  for(const[k,v]of Object.entries(props)){if(v==null||v===false)continue;
+    if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else if(k==='class')e.className=v;else if(k==='value')e.value=v;else e.setAttribute(k,v===true?'':v)}
+  e.append(...kids.flat().filter(k=>k!=null&&k!==false));return e}
+async function api(path,body){
+  const r=await fetch('/api/'+path,body?{method:'POST',headers:{'Content-Type':'application/json','X-App':'1'},body:JSON.stringify(body)}:{});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok){const d=j.detail;throw Error(Array.isArray(d)?d.map(x=>x.loc.at(-1).replaceAll('_',' ')+': '+x.msg).join('. '):d||'The server did not answer.')}
+  return j}
+let tt;function toast(m,bad){const t=$('#toast');t.textContent=m;t.className=bad?'bad':'';t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,bad?7000:3000)}
+const safe=fn=>async(...a)=>{try{await fn(...a)}catch(e){toast(e.message,true)}};
+async function load(){S.data=await api('state')}
+function drawNav(){const w=S.data.waiting.length,o=S.data.outbox.filter(x=>!x.done).length;
+  $('#nav').replaceChildren(...[['flows','Flows'],['approvals','Approvals',w],['outbox','Outbox',o],['products','Products']].map(([id,l,n])=>
+    el('button',{'aria-current':S.tab===id&&'page',onclick:safe(async()=>{S.tab=id;S.edit=null;await load();draw()})},l,n?el('span',{class:'count'},String(n)):null)));
+  $('#mode').textContent=S.data.live_ai?'Live AI (Claude)':'Demo mode: fixed sample text, no AI cost'}
+function draw(){drawNav();$('#main').replaceChildren(...({flows:flowsView,approvals:approvalsView,outbox:outboxView,products:productsView})[S.tab]())}
+
+function flowsView(){const f=S.data.flows[S.flow];
+  return[el('div',{class:'picker',role:'group','aria-label':'Choose a flow'},Object.entries(S.data.flows).map(([id,x])=>
+      el('button',{'aria-pressed':String(id===S.flow),onclick:()=>{S.flow=id;S.run=S.node=null;draw()}},x.name))),
+    el('h2',{},f.name),el('p',{class:'muted',style:'margin:4px 0 0'},f.summary),startForm(f),
+    el('div',{class:'canvas-wrap',id:'canvas'},canvas(f)),
+    el('div',{class:'legend'},Object.entries(KIND).map(([k,l])=>el('span',{style:`--k:var(--${k})`},el('i'),l))),
+    el('div',{class:'cols'},el('section',{class:'panel',id:'detail'},detail(f)),el('section',{class:'panel',id:'runs'},runsList()))]}
+function startForm(f){return el('form',{id:'start',onsubmit:safe(async e=>{e.preventDefault();
+    const vals=Object.fromEntries(new FormData(e.target)),r=await api('runs',{flow:S.flow,inputs:vals});await openRun(r.id);for(const i of f.inputs){const x=$(`#start [name=${i.key}]`);if(x)x.value=vals[i.key]}})},
+  f.inputs.map(i=>el('label',{class:i.type==='text'&&'wide'},i.label,
+    i.type==='product'?el('select',{name:i.key},S.data.products.map(p=>el('option',{value:p.sku},p.name+(p.sample?' (example)':'')))):
+    i.type==='select'?el('select',{name:i.key},i.options.map(o=>el('option',{},o))):
+    i.type==='text'?el('textarea',{name:i.key,required:true,maxlength:2000}):el('input',{name:i.key,required:true,maxlength:60}))),
+  el('button',{class:'btn go'},'Run flow'))}
+const W=140,HH=78,GX=36,RY=96,P=24;
+function canvas(f){const cols=Math.max(...f.nodes.map(n=>n.col))+1,w=P*2+cols*W+(cols-1)*GX,h=P*2+RY*2+HH;
+  const pos=Object.fromEntries(f.nodes.map(n=>[n.id,{x:P+n.col*(W+GX),y:P+n.row*RY}]));
+  const st=id=>S.run?.steps[id]?.status||'idle',ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
+  svg.setAttribute('class','edges');svg.setAttribute('aria-hidden','true');
+  for(const e of f.edges){const[a,b]=e.split('>'),p=pos[a],q=pos[b],x1=p.x+W,y1=p.y+HH/2,x2=q.x,y2=q.y+HH/2,m=x2-GX/2;
+    const path=document.createElementNS(ns,'path');path.setAttribute('d',y1===y2?`M${x1} ${y1}H${x2}`:`M${x1} ${y1}H${m-8}C${m} ${y1} ${m} ${y1} ${m} ${y1+(y2>y1?8:-8)}V${y2-(y2>y1?8:-8)}C${m} ${y2} ${m} ${y2} ${m+8} ${y2}H${x2}`);
+    const on=st(a)==='done'&&!['idle','skipped'].includes(st(b));
+    path.setAttribute('class','edge'+(st(b)==='running'&&st(a)==='done'?' live':on?' on':''));svg.append(path)}
+  return el('div',{class:'canvas',style:`width:${w}px;height:${h}px`},svg,f.nodes.map(n=>
+    el('button',{class:'node '+st(n.id),'data-n':n.id,'aria-pressed':String(S.node===n.id),style:`left:${pos[n.id].x}px;top:${pos[n.id].y}px;--k:var(--${n.kind})`,
+      onclick:()=>{S.node=n.id;refreshFlow()}},el('span',{class:'kind'},KIND[n.kind]),el('span',{class:'state'},STATUS[st(n.id)]),el('b',{},n.label))))}
+const img=svg=>el('img',{class:'proof',alt:'Layout preview of the engraving text',src:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)});
+function detail(f){
+  if(S.run?.status==='waiting'&&(!S.node||S.run.steps[S.node]?.status==='waiting'))return approval(S.run);
+  const n=f.nodes.find(x=>x.id===S.node);
+  if(!n)return[el('h3',{},'What happens in each step'),el('p',{class:'muted',style:'margin:6px 0 0'},'Press Run flow to watch it work, or select a step to read about it.')];
+  const s=S.run?.steps[n.id],o=s?.output;
+  return[el('h3',{},n.label),el('p',{class:'muted',style:'margin:4px 0 0'},n.text),
+    s&&s.status!=='idle'?el('dl',{},el('dt',{},'Status'),el('dd',{},STATUS[s.status]),
+      Object.entries(o||{}).filter(([k,v])=>!['svg','fields'].includes(k)&&!(Array.isArray(v)&&!v.length)).flatMap(([k,v])=>[el('dt',{},k[0].toUpperCase()+k.slice(1)),el('dd',{},Array.isArray(v)?v.join('\n'):String(v))])):null,
+    o?.svg?img(o.svg):null]}
+function runsList(){return[el('h3',{},'Recent runs'),S.data.runs.length?el('ul',{class:'runs'},S.data.runs.slice(0,9).map(r=>
+  el('li',{},el('button',{'aria-pressed':String(S.run?.id===r.id),onclick:safe(()=>openRun(r.id))},el('span',{},r.title),el('span',{class:'st '+r.status},STATUS[r.status]))))):el('p',{class:'muted'},'Nothing has run yet.')]}
+function refreshFlow(){const f=S.data.flows[S.flow],w=$('#canvas');if(!w)return;const x=w.scrollLeft,a=document.activeElement?.dataset?.n;
+  w.replaceChildren(canvas(f));w.scrollLeft=x;if(a)w.querySelector(`[data-n="${a}"]`)?.focus();
+  $('#detail').replaceChildren(...detail(f).filter(Boolean));$('#runs').replaceChildren(...runsList())}
+async function openRun(id){S.run=await api('runs/'+id);S.flow=S.run.flow;S.node=null;S.tab='flows';await load();draw();follow(id)}
+const following=new Set();
+async function follow(id){if(following.has(id))return;following.add(id);
+  try{while(S.run?.id===id&&S.run.status==='running'){await new Promise(r=>setTimeout(r,250));const r=await api('runs/'+id);if(S.run?.id!==id)return;
+      S.run=r;const cur=Object.entries(r.steps).findLast(([,s])=>!['idle','skipped'].includes(s.status));S.node=r.status==='waiting'?null:cur?.[0];
+      if(r.status!=='running'){await load();drawNav()}if(S.tab==='flows')refreshFlow()}}
+  catch(e){toast(e.message,true)}finally{following.delete(id)}}
+
+function approval(run){const[id,s]=Object.entries(run.steps).find(([,s])=>s.status==='waiting'),o=s.output,f=S.data.flows[run.flow],n=f.nodes.find(x=>x.id===id);
+  const form=el('form',{class:'card',onsubmit:e=>{e.preventDefault();send(true)}},
+    el('h3',{},n.label+': '+run.title),o.context?el('p',{class:'quote'},o.context):null,
+    o.warnings?.length?el('div',{class:'warn'},o.warnings.map(w=>el('div',{},w))):null,o.svg?img(o.svg):null,
+    o.fields.map(x=>el('label',{},x.label,x.long?el('textarea',{name:x.key,required:true,rows:Math.min(7,Math.ceil(x.value.length/90)+1),value:x.value}):el('input',{name:x.key,required:true,value:x.value}))),
+    el('div',{class:'row'},el('button',{class:'btn go'},'Approve'),el('button',{class:'btn',type:'button',onclick:()=>send(false)},'Reject')));
+  const send=safe(async ok=>{await api(`runs/${run.id}/decision`,{approve:ok,edits:Object.fromEntries(new FormData(form))});
+    if(S.tab==='flows')await openRun(run.id);else{toast(ok?'Approved':'Rejected');await new Promise(r=>setTimeout(r,300));await load();draw()}});
+  return[form]}
+const page=(h,p,...btn)=>el('div',{class:'head'},el('div',{},el('h2',{},h),el('p',{class:'muted'},p)),...btn);
+function approvalsView(){const w=S.data.waiting;return[page('Approvals','Nothing reaches the outbox until you approve it.'),
+  w.length?el('div',{class:'stack'},w.map(r=>el('section',{class:'panel'},approval(r)))):el('p',{class:'panel muted'},'Nothing is waiting for you.')]}
+function outboxView(){const o=S.data.outbox;return[page('Outbox','Approved items. This version does not post or send anything: copy the text and use it yourself.'),
+  o.length?el('div',{class:'stack'},o.map(x=>el('section',{class:'panel out'+(x.done?' done':'')},el('div',{class:'muted'},x.channel),el('h3',{},x.title),el('pre',{},x.body),
+    el('div',{class:'row',style:'display:flex;gap:10px;margin-top:14px'},
+      el('button',{class:'btn',onclick:safe(async()=>{await navigator.clipboard.writeText(x.body);toast('Copied')})},'Copy text'),
+      el('button',{class:'btn',onclick:safe(async()=>{await api('outbox/'+x.id,{done:!x.done});await load();draw()})},x.done?'Mark as open':'Mark as done'))))):el('p',{class:'panel muted'},'Approve something and it appears here.')]}
+const FIELDS=[['name','Name'],['sku','Product code'],['keywords','Words customers use, separated by commas'],['material','Material'],['description','Description','long'],
+ ['price','Price (€)','num'],['min_price','Lowest price (€), private','num'],['cost','Your cost (€), private','num'],['stock','Stock','int'],
+ ['max_chars','Max characters per line','int'],['max_lines','Max lines','int'],['production_days','Engraving days','int'],['shipping_days','Shipping days, e.g. 2-4'],
+ ['supplier','Supplier, private'],['approved_claims','Claims you can prove, e.g. nickel-free'],['manufacturer_contact','Manufacturer name, address, email','long'],['safety_docs','Safety documents you have on file','long']];
+function productsView(){if(S.edit)return[productForm(S.edit)];
+  return[page('Products','The AI only uses what is written here.',el('button',{class:'btn go',onclick:()=>{S.edit={max_lines:1,stock:0,min_price:0,cost:0,production_days:2};draw()}},'Add product')),
+  el('div',{class:'stack'},S.data.products.map(p=>el('section',{class:'panel head',style:'margin:0'},el('div',{},el('h3',{},p.name+(p.sample?' (example)':'')),
+    el('p',{class:'muted'},`${p.sku} · €${p.price.toFixed(2)} · ${p.stock} in stock · up to ${p.max_chars} characters`),
+    p.safety_docs?null:el('p',{class:'st blocked'},'Safety documents missing')),el('button',{class:'btn',onclick:()=>{S.edit=p;draw()}},'Edit'))))]}
+function productForm(p){return el('form',{class:'panel',onsubmit:safe(async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));
+    if(!p.sku&&S.data.products.some(x=>x.sku===d.sku))throw Error('This product code is already used.');
+    await api('products',p.sku?{...d,sku:p.sku}:d);S.edit=null;await load();draw();toast('Saved')})},
+  el('h2',{},p.name||'New product'),el('div',{class:'grid'},FIELDS.map(([k,l,t])=>el('label',{class:t==='long'&&'full'},l,
+    t==='long'?el('textarea',{name:k,value:p[k]??''}):el('input',{name:k,value:p[k]??'',type:t==='num'||t==='int'?'number':'text',min:t?0:null,step:t==='num'?'0.01':null,
+      required:['name','sku','price','max_chars','max_lines','stock','min_price','cost','production_days'].includes(k),readonly:k==='sku'&&p.sku})))),
+  el('div',{style:'display:flex;gap:10px;margin-top:18px'},el('button',{class:'btn go'},'Save product'),el('button',{class:'btn',type:'button',onclick:()=>{S.edit=null;draw()}},'Cancel')))}
+load().then(draw).catch(e=>toast(e.message,true));
+</script>
+</body>
+</html>

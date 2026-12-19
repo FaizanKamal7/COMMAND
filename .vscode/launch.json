@@ -1,0 +1,14 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Engraving Ops",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "uvicorn",
+      "args": ["app.main:app", "--port", "8000"],
+      "python": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "serverReadyAction": { "pattern": "Uvicorn running on (http://\\S+)", "action": "openExternally" }
+    }
+  ]
+}
