@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "single_take idea",
+  "type": "object",
+  "required": ["title", "engraving", "front_prompt", "image_prompt", "motion", "voiceover", "lines", "caption"],
+  "properties": {
+    "title": {"type": "string", "minLength": 1},
+    "engraving": {"type": "string", "minLength": 1},
+    "front_prompt": {"type": "string"},
+    "image_prompt": {"type": "string", "minLength": 1},
+    "motion": {"type": "string", "minLength": 1},
+    "voiceover": {"type": "string"},
+    "lines": {"type": "string", "minLength": 1},
+    "caption": {"type": "string", "minLength": 1}
+  }
+}

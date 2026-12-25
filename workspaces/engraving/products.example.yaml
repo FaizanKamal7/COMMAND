@@ -1,0 +1,49 @@
+# Stilvan product catalog. The app copies this file to data/files/engraving/catalog/products.yaml at the first start;
+# from then on you edit it on the Catalog page. These three entries are EXAMPLES: replace them with your real straps
+# and add 2-4 real photos to each (outer side, inner side, buckle close-up).
+#
+# fits_most_watches: true only if the strap really fits almost any watch with that lug width. Only then may the
+#                    voiceover say "passt an fast jede Uhr".
+# apple_watch:       true for Apple Watch straps. They are only ever described as "passend für Apple Watch".
+- id: stilvan_cognac_20
+  example: true
+  name: Armband Cognac 20 mm
+  fit: 20 mm
+  fits_most_watches: true
+  apple_watch: false
+  colour: warm cognac brown
+  leather: smooth full-grain cowhide
+  buckle: brushed stainless steel pin buckle with a rounded frame
+  stitching: cream, same colour on both sides
+  inner_side: light natural tan leather; the engraving is burned in, dark brown
+  engraving_max_chars: 28
+  engraving_lines: 2
+  photos: []
+- id: stilvan_black_22
+  example: true
+  name: Armband Schwarz 22 mm
+  fit: 22 mm
+  fits_most_watches: true
+  apple_watch: false
+  colour: deep matte black
+  leather: smooth full-grain cowhide
+  buckle: polished stainless steel pin buckle
+  stitching: white
+  inner_side: light natural tan leather; the engraving is burned in, dark brown
+  engraving_max_chars: 28
+  engraving_lines: 2
+  photos: []
+- id: stilvan_brown_aw44
+  example: true
+  name: Armband Dunkelbraun, passend für Apple Watch 44 mm
+  fit: Apple Watch 44 mm
+  fits_most_watches: false
+  apple_watch: true
+  colour: dark chocolate brown
+  leather: smooth full-grain cowhide
+  buckle: brushed stainless steel pin buckle, with silver connectors at the case
+  stitching: tone-in-tone brown
+  inner_side: light natural tan leather; the engraving is burned in, dark brown
+  engraving_max_chars: 28
+  engraving_lines: 2
+  photos: []

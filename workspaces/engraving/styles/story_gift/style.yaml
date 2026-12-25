@@ -1,0 +1,108 @@
+# A 22-30 second gift story with German voiceover: hook > problem > discovery > product > engraving > reaction >
+# payoff > end card. Viewers see and hear only German; every prompt to a picture or video model is English.
+name: story_gift
+title: Gift story
+description: Multi-scene story told by the gift-giver, with voiceover, word-by-word captions and the engraving as the punchline.
+status: active
+bot:
+  id: story_gift
+  name: Story video
+  job: Picks the next experiment and makes a 22-30 s gift story with voiceover, captions and an end card.
+  words: story gift geschenk voiceover scenes experiment
+total_seconds: [22, 30]
+
+# type: still or clip. A dict means it depends on the cost mode.
+# people: who is in the picture (cast keys). product: the real Stilvan strap is visible. watch: a watch is visible.
+# old_strap: the watch wears a worn, cracked OLD strap, not ours. text: the only scene with readable text.
+scenes:
+  - {id: S1, role: hook, type: {full: clip, lean: still, stills_only: still}, min: 2.5, max: 3.5, zoom: in,
+     people: [giver], product: false, watch: false}
+  - {id: S2, role: problem, type: still, min: 2.0, max: 3.0, zoom: in, people: [receiver], product: false, watch: true, old_strap: true}
+  - {id: S3, role: discovery, type: still, min: 1.8, max: 2.5, zoom: in, people: [giver], hands_only: true, product: true, watch: false}
+  - {id: S4, role: product, type: still, min: 2.5, max: 3.5, zoom: pan_right, people: [], product: true, watch: true}
+  # caption_y: captions lower here (share of the height), so they do not cover the engraving
+  - {id: S5, role: engraving, type: still, min: 3.0, max: 4.0, zoom: in, slow: true, people: [], product: true, watch: false, text: true,
+     caption_y: 0.66}
+  - {id: S6, role: reaction, type: {full: clip, lean: clip, stills_only: still}, min: 3.0, max: 4.5, zoom: in,
+     people: [receiver], product: true, watch: true}
+  - {id: S7, role: payoff, type: still, min: 2.0, max: 3.0, zoom: out, people: [giver, receiver], product: true, watch: true}
+
+# With hook_type cold_open, S1 shows the reaction clip (S6) and the voiceover goes on with "So kam's dazu:".
+cold_open: {scene: S1, source: S6, clip_in: 1.5}
+
+captions:
+  font: Montserrat-ExtraBold.ttf
+  size: 82
+  colour: "#FFFFFF"
+  highlight: "#FFC94D"
+  outline: 6
+  max_words_on_screen: 4
+  safe_bottom: 0.20
+  safe_right: 0.15
+  hook_size: 92
+  hook_seconds: 2.0
+  label: Szene nachgestellt
+
+end_card:
+  seconds: 2.0
+  shop: Stilvan
+  line: Dein Text. Dein Armband.
+  question: Was würde auf deinem stehen?
+  small: Nur das Armband – Uhr nicht enthalten
+  dissolve_frames: 3
+
+voice:
+  words_total: [50, 65]
+  words_per_scene: 12
+  pad_seconds: 0.3
+  max_speedup: 1.12
+  # German speech speed used to estimate a line's length before any voice is paid for.
+  chars_per_second: 15
+  style: >-
+    Speak German in a warm, natural, conversational way, like a young woman telling a friend a funny story.
+    Relaxed and personal, not an announcer, not advertising.
+
+audio: {lufs: -14, ambient_db: -20}
+clip: {default_in: 0.5}
+
+# Estimated cost of one video, US dollars (idea, 7 pictures, checks, voice, clips).
+cost_modes:
+  full: {label: "Full: S1 and S6 are AI clips", estimate: 1.45}
+  lean: {label: "Lean: only S6 is an AI clip", estimate: 0.89}
+  stills_only: {label: "Stills only: moving pictures, no AI clip", estimate: 0.33}
+default_cost_mode: lean
+
+variants:
+  angle: [partner_funny, partner_romantic, dad_wholesome, dad_funny, friend_funny, anniversary, long_distance]
+  hook_type: [question, pov, cold_open, bold_statement]
+  engraving_tone: [funny, cheeky_mild, warm, romantic]
+  occasion: [none, valentinstag, geburtstag, jahrestag, vatertag, weihnachten]
+
+# Which choices fit together. The experiment picker and the idea check both follow these.
+compat:
+  angle_cast:
+    partner_funny: couple
+    partner_romantic: couple
+    anniversary: couple
+    long_distance: couple
+    dad_wholesome: dad
+    dad_funny: dad
+    friend_funny: friends
+  angle_tones:
+    partner_funny: [funny, cheeky_mild]
+    partner_romantic: [romantic, warm]
+    dad_wholesome: [warm]
+    dad_funny: [funny, cheeky_mild]
+    friend_funny: [funny, cheeky_mild]
+    anniversary: [romantic, warm, funny]
+    long_distance: [romantic, warm]
+  occasion_angles:
+    valentinstag: [partner_funny, partner_romantic, anniversary, long_distance]
+    jahrestag: [partner_funny, partner_romantic, anniversary, long_distance]
+    vatertag: [dad_wholesome, dad_funny]
+
+hook_examples:
+  question: Du suchst noch ein Geschenk, das ihn wirklich zum Lachen bringt?
+  pov: "POV: Du hast ihm was ins Armband gravieren lassen…"
+  cold_open: "So kam's dazu:"
+  bold_statement: Das beste Geschenk hat 30 Zeichen.

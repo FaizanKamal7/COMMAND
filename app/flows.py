@@ -1,334 +1,383 @@
-"""The flows you see on screen. Each node on the screen is one step function here."""
+"""Runs the bots. A bot only gets the Tools object, and Tools checks its permissions on every call."""
 import asyncio
-import html
 import logging
-import re
+import secrets
+from pathlib import Path
 
-from . import ai, config, db
+from . import ai, bots, config
 
 log = logging.getLogger("flows")
 
 
 class Blocked(Exception):
-    """The flow stops on purpose because something is missing or not allowed."""
+    """The bot stops on purpose because something is missing or not allowed."""
 
 
-def node(id, label, kind, col, row, text, **kw):
-    return dict(id=id, label=label, kind=kind, col=col, row=row, text=text, **kw)
+def video_settings(ws: "bots.Workspace") -> dict:
+    """The one budget and schedule that all video styles of a workspace share."""
+    return {"budget": config.VIDEO_MONTHLY_BUDGET_USD, **ws.store.settings("_video")}
 
 
-# kind: data (your database), ai (Claude), rule (plain Python check), human (you), out (result)
-FLOWS = {
-    "content": dict(
-        name="Create an ad", summary="Turns one product into a listing, a TikTok caption and a video prompt.",
-        inputs=[dict(key="sku", label="Product", type="product")],
-        nodes=[
-            node("product", "Load product", "data", 0, 1, "Reads the product record."),
-            node("safety", "Safety papers", "rule", 1, 1, "Stops if safety documents or the maker's contact are missing."),
-            node("listing", "Write listing", "ai", 2, 0, "Writes title, description and caption."),
-            node("video", "Write video prompt", "ai", 2, 2, "Writes the prompt for your video tool."),
-            node("check", "Fact check", "rule", 3, 1, "Compares numbers and claims with the product record."),
-            node("approve", "Your approval", "human", 4, 1, "You edit, approve or reject."),
-            node("tiktok", "TikTok draft", "out", 5, 0, "Puts the caption in the outbox."),
-            node("vinted", "Vinted text", "out", 5, 1, "Puts the listing in the outbox. You post it by hand."),
-            node("clip", "Video job", "out", 5, 2, "Puts the video prompt in the outbox."),
-        ],
-        edges=["product>safety", "safety>listing", "safety>video", "listing>check", "video>check",
-               "check>approve", "approve>tiktok", "approve>vinted", "approve>clip"]),
-    "message": dict(
-        name="Answer a customer", summary="Finds the right product, drafts a reply and hands risky topics to you.",
-        inputs=[dict(key="message", label="Customer message", type="text"),
-                dict(key="channel", label="Channel", type="select", options=["TikTok Shop", "Vinted", "Alibaba"])],
-        nodes=[
-            node("inbox", "Message in", "data", 0, 1, "The message and where it came from."),
-            node("match", "Find product", "data", 1, 1, "Looks for a product that fits the message."),
-            node("classify", "What is it about?", "ai", 2, 1, "Sorts the message by topic."),
-            node("draft", "Draft reply", "ai", 3, 0, "Writes a reply from the product facts."),
-            node("check", "Fact check", "rule", 4, 0, "Compares numbers and claims with the product record."),
-            node("approve", "Your approval", "human", 5, 0, "You edit, approve or reject."),
-            node("handover", "You answer", "human", 4, 2, "Refunds, discounts, complaints and unclear messages."),
-            node("reply", "Reply ready", "out", 6, 1, "Puts the reply in the outbox."),
-        ],
-        edges=["inbox>match", "match>classify", "classify>draft", "draft>check", "check>approve", "approve>reply",
-               "classify>handover", "handover>reply"]),
-    "order": dict(
-        name="Engrave an order", summary="Checks the customer's text and shows a proof before anything is engraved.",
-        inputs=[dict(key="sku", label="Product", type="product"),
-                dict(key="engraving", label="Engraving text", type="text"),
-                dict(key="customer", label="Order number", type="line")],
-        nodes=[
-            node("order", "Order in", "data", 0, 1, "Order number, product and text."),
-            node("stock", "Stock check", "rule", 1, 1, "Stops if nothing is left."),
-            node("text", "Text check", "rule", 2, 1, "Checks length, lines, symbols and brand names."),
-            node("proof", "Draw proof", "rule", 3, 1, "Draws a layout preview of the text."),
-            node("approve", "Your approval", "human", 4, 1, "You compare the proof with the order."),
-            node("job", "Engraving job", "out", 5, 0, "Creates the job sheet and takes one unit from stock."),
-            node("confirm", "Customer note", "out", 5, 2, "Writes the confirmation for the customer."),
-        ],
-        edges=["order>stock", "stock>text", "text>proof", "proof>approve", "approve>job", "approve>confirm"]),
-}
+class Tools:
+    def __init__(self, workspace: "bots.Workspace", bot: dict, run_id: int):
+        self._ws, self._bot, self._run = workspace, bot, run_id
+        self.style = bot.get("style", "")
+        self.run_id = run_id
 
-CLAIMS = ["nickel-free", "nickel free", "nickelfrei", "waterproof", "wasserdicht", "hypoallergenic", "hypoallergen",
-          "handmade", "handgemacht", "genuine leather", "echtleder", "vegan", "gold", "silver", "silber", "lifetime",
-          "tarnish", "sustainable", "nachhaltig", "free shipping", "kostenloser versand", "refund", "discount", "rabatt"]
-BRANDS = ["nike", "adidas", "rolex", "apple", "gucci", "disney", "cartier", "chanel", "louis vuitton", "bmw", "mercedes"]
-HANDOVER = {"refund", "complaint", "discount", "order_status", "other"}
+    def _need(self, permission: str) -> None:
+        if permission not in self._bot["allow"]:
+            raise Blocked(f"{self._bot['name']} has no permission for: {bots.PERMISSIONS[permission]}.")
 
+    async def ai(self, system: str, content: str, keys: tuple[str, ...], demo) -> dict:
+        """demo is a function that returns the fixed text used while there is no API key."""
+        self._need("ai")
+        model = config.text_model()
+        if not model:
+            return demo()
+        for _ in range(2):  # an answer in the wrong format is asked for once more
+            self._budget(config.CALL_PRICES["idea"] if self.style else 0.0)
+            answer, tokens_in, tokens_out = await ai.ask(system, content, keys)
+            model = ai.used_model.get() or model
+            self._ws.store.add_usage(self._run, self._bot["id"], model, tokens_in, tokens_out,
+                                     config.cost(model, tokens_in, tokens_out), "idea" if self.style else "text", self.style)
+            if answer is not None:
+                return answer
+            log.warning("run %s: %s did not answer in the expected format (%s tokens).", self._run, model, tokens_out)
+        raise ValueError("The AI answer was not in the expected format, twice. Run it again.")
 
-def warnings_for(text: str, p: dict) -> list[str]:
-    out, low = [], text.lower()
-    allowed = " ".join(str(v) for v in ai.facts(p).values()).lower()
-    numbers = {float(n) for n in re.findall(r"\d+(?:\.\d+)?", allowed.replace(",", "."))}
-    for n in re.findall(r"\d+(?:[.,]\d+)?", text):
-        if float(n.replace(",", ".")) not in numbers:
-            out.append(f"The number {n} is not in the product record.")
-    out += [f'The claim "{c}" is not in the product record.' for c in CLAIMS
-            if re.search(rf"\b{re.escape(c)}\b", low) and c not in allowed]
-    return list(dict.fromkeys(out))
+    async def ai_json(self, system: str, content: str, kind: str = "idea", scene: str = "") -> dict | None:
+        """One call that returns a whole JSON object (any shape). None if the answer was not JSON. No demo here:
+        the caller decides what happens without a key (config.text_model() is empty)."""
+        self._need("ai")
+        model = config.text_model()
+        self._budget(config.CALL_PRICES["idea"])
+        text, tokens_in, tokens_out = await ai.ask_text(system, content)
+        model = ai.used_model.get() or model
+        self._ws.store.add_usage(self._run, self._bot["id"], model, tokens_in, tokens_out, config.cost(model, tokens_in, tokens_out),
+                                 kind, self.style, scene)
+        return ai.parse_object(text)
 
+    def _budget(self, price: float) -> None:
+        budget, used = self._ws.settings(self._bot)["budget"], self._ws.store.stats(self._bot["id"])["cost"]
+        if used >= budget or used + price > budget:
+            raise Blocked(f"{self._bot['name']} has used ${used:.2f} of its ${budget:.2f} AI budget this month, so there is not "
+                          "enough left for this step. Raise the limit on the Map or wait until next month.")
+        if self.style:
+            left = self.video_budget_left()
+            if price > left or left <= 0:
+                raise Blocked(f"The video budget has ${max(left, 0):.2f} left this month, and this step costs about ${price:.2f}. "
+                              "Raise the video budget on the Experiments page, choose a cheaper cost mode, or wait until next month.")
 
-def need_product(ctx):
-    p = db.product(ctx["sku"])
-    if not p:
-        raise Blocked("This product is not in the database.")
-    return p
+    def video_budget_left(self) -> float:
+        return video_settings(self._ws)["budget"] - self._ws.store.video_spent()
 
+    def video_settings(self) -> dict:
+        return video_settings(self._ws)
 
-# ---- steps: each returns what the screen shows, and may set ctx values or skip nodes ----
-async def load_product(ctx):
-    p = need_product(ctx)
-    return {"Product": p["name"], "Price": f"€{p['price']:.2f}", "Stock": p["stock"], "Material": p["material"]}
+    def run_cost(self) -> float:
+        return self._ws.store.run_cost(self._run)
 
+    # pictures and videos
+    def can_spend(self, price: float) -> None:
+        self._need("media")
+        self._budget(price)
 
-async def safety(ctx):
-    p = need_product(ctx)
-    missing = [label for key, label in (("safety_docs", "safety documents (for example a nickel or chromium VI test report)"),
-                                        ("manufacturer_contact", "manufacturer name and contact"),
-                                        ("material", "material")) if not str(p.get(key, "")).strip()]
-    if missing:
-        raise Blocked("Missing: " + "; ".join(missing) + ". Ask the supplier, add it under Products, then run again.")
-    return {"Documents": p["safety_docs"], "Manufacturer": p["manufacturer_contact"]}
+    def spent(self, model: str, price: float, kind: str = "", scene: str = "", tokens_in: int = 0, tokens_out: int = 0) -> None:
+        self._ws.store.add_usage(self._run, self._bot["id"], model, tokens_in, tokens_out, price, kind, self.style, scene)
 
+    def new_file(self, kind: str) -> tuple[str, Path]:
+        self._need("media")
+        name = f"run{self._run}-{secrets.token_hex(4)}.{kind}"
+        return name, self._ws.store.files / name
 
-async def write_listing(ctx):
-    ctx["listing"] = await ai.run("listing", need_product(ctx))
-    return ctx["listing"]
+    def file(self, name: str) -> Path:
+        self._need("media")
+        return self._ws.store.files / Path(name).name
 
+    def keep(self, name: str, kind: str, prompt: str, cost: float = 0.0, role: str = "") -> None:
+        """Put a picture or video in the history, with the prompt that made it, so you can rate it later."""
+        self._need("media")
+        self._ws.store.add_media(name, self._run, self._bot["id"], kind, prompt, cost, self.style, role)
 
-async def write_video(ctx):
-    ctx["video"] = await ai.run("video", need_product(ctx))
-    return ctx["video"]
+    def lessons(self, role: str | None = None) -> dict[str, list[str]]:
+        """What you taught this style through feedback, by area: story, picture, video. With a role (a scene such as
+        engraving) only the lessons for that scene and the general ones; without, all of them, marked with their scene."""
+        out: dict[str, list[str]] = {}
+        for x in self._ws.store.lessons(self.style or "single_take"):
+            if role is not None and x["role"] not in ("", role):
+                continue
+            out.setdefault(x["area"], []).append(f"[{x['role']}] {x['text']}" if x["role"] and role is None else x["text"])
+        return out
 
+    def liked(self, kind: str, role: str | None = None, limit: int = 3) -> list[str]:
+        return self._ws.store.liked(kind, limit, self.style or "single_take", role)
 
-async def check_content(ctx):
-    ctx["warnings"] = warnings_for(" ".join(ctx["listing"].values()) + " " + ctx["video"]["hook"], need_product(ctx))
-    return {"Result": "Needs a closer look" if ctx["warnings"] else "No problems found", "Warnings": ctx["warnings"]}
+    # video experiments and the cast library
+    def save_video(self, **fields) -> None:
+        self._ws.store.save_video(self._run, self.style, **fields)
 
+    def videos(self) -> list[dict]:
+        return self._ws.store.videos(self.style)
 
-async def ask_content(ctx):
-    l, v = ctx["listing"], ctx["video"]
-    return {"fields": [dict(key="title", label="Title", value=l["title"]),
-                       dict(key="description", label="Description", value=l["description"], long=True),
-                       dict(key="caption", label="TikTok caption", value=l["caption"], long=True),
-                       dict(key="prompt", label="Video prompt", value=v["prompt"], long=True)],
-            "warnings": ctx["warnings"]}
+    def casts(self) -> list[dict]:
+        self._need("profile")
+        return self._ws.store.casts()
 
+    def data_dir(self, name: str) -> Path:
+        """A folder of this workspace for files such as the product catalog."""
+        self._need("profile")
+        path = self._ws.store.files / name
+        path.mkdir(parents=True, exist_ok=True)
+        return path
 
-def outbox(channel, title, body):
-    async def step(ctx):
-        e = ctx.get("edits", {})
-        db.add_outbox(ctx["run_id"], channel, title(ctx), body(ctx, e))
-        return {"Result": "In the outbox", "Channel": channel}
-    return step
+    def recent(self, key: str, limit: int = 30) -> list:
+        """ctx[key] of this bot's latest runs, newest first, not counting this run."""
+        return [r["ctx"][key] for r in self._ws.store.runs(limit=limit + 20)
+                if r["bot"] == self._bot["id"] and r["id"] != self._run and r["ctx"].get(key)][:limit]
 
+    # business information
+    def profile(self) -> dict:
+        self._need("profile")
+        return self._ws.store.profile()
 
-async def message_in(ctx):
-    return {"Channel": ctx["channel"], "Message": ctx["message"]}
+    def photos(self) -> list[Path]:
+        """The photos you switched on for videos, at most three. Photos of different products would be mixed up."""
+        self._need("profile")
+        return [p for p in self._ws.store.photos() if p.name.startswith("main-")][:3]
 
+    def earlier(self, key: str) -> list[str]:
+        """What this bot made before, so it does not repeat itself."""
+        return [r["ctx"][key] for r in self._ws.store.runs(limit=200) if r["bot"] == self._bot["id"] and r["ctx"].get(key)]
 
-async def match(ctx):
-    low = ctx["message"].lower()
-    hits = [p for p in db.products()
-            if any(k.strip() and re.search(rf"\b{re.escape(k.strip().lower())}", low) for k in p["keywords"].split(","))]
-    if len(hits) == 1:
-        ctx["sku"] = hits[0]["sku"]
-        return {"Product": hits[0]["name"]}
-    return {"Product": "More than one fits" if hits else "None found", "Matches": [p["name"] for p in hits]}
+    def products(self) -> list[dict]:
+        self._need("products")
+        return self._ws.store.products()
 
+    def product(self, sku: str) -> dict:
+        self._need("products")
+        p = self._ws.store.product(sku)
+        if not p:
+            raise Blocked("This product is not in the database.")
+        return p
 
-async def classify(ctx):
-    cat = (await ai.run("classify", None, ctx["message"]))["category"].lower()
-    ctx["category"] = cat
-    if cat in HANDOVER or not ctx.get("sku") or cat not in {c for c, _ in ai.WORDS}:
-        ctx["skip"] = ["draft", "check", "approve"]
-        ctx["why"] = (f"Topic: {cat.replace('_', ' ')}. These always go to you." if cat in HANDOVER
-                      else "The message does not point to exactly one product.")
-        return {"Topic": cat, "Next": "You answer"}
-    ctx["skip"] = ["handover"]
-    return {"Topic": cat, "Next": "The AI drafts a reply"}
+    def take_stock(self, sku: str) -> int:
+        self._need("stock")
+        return self._ws.store.take_stock(sku)
 
+    def outbox(self, channel: str, title: str, body: str, file: str | None = None) -> None:
+        self._need("outbox")
+        self._ws.store.add_outbox(self._run, self._bot["id"], channel, title, body, file)
 
-async def draft(ctx):
-    ctx["draft"] = (await ai.run("reply", need_product(ctx), ctx["message"]))["reply"]
-    return {"Reply": ctx["draft"]}
+    def team(self) -> list[dict]:
+        """The other bots of this workspace. There is no way to reach another workspace."""
+        self._need("start")
+        return [b for b in self._ws.bots() if b["id"] != self._bot["id"] and not self._ws.settings(b)["paused"]]
 
-
-async def check_reply(ctx):
-    ctx["warnings"] = warnings_for(ctx["draft"], need_product(ctx))
-    return {"Result": "Needs a closer look" if ctx["warnings"] else "No problems found", "Warnings": ctx["warnings"]}
-
-
-async def ask_reply(ctx):
-    return {"context": ctx["message"], "fields": [dict(key="reply", label="Reply", value=ctx["draft"], long=True)],
-            "warnings": ctx["warnings"]}
+    def start(self, bot_id: str, text: str) -> int:
+        self._need("start")
+        bot = self._ws.bot(bot_id)
+        return start(self._ws, bot, bot["from_text"](text, Tools(self._ws, bot, self._run)), parent=self._run)
 
 
-async def ask_handover(ctx):
-    return {"context": ctx["message"], "fields": [dict(key="reply", label="Your reply", value="", long=True)],
-            "warnings": [ctx["why"]]}
-
-
-async def order_in(ctx):
-    return {"Order": ctx["customer"], "Product": need_product(ctx)["name"], "Text": ctx["engraving"]}
-
-
-async def stock(ctx):
-    p = need_product(ctx)
-    if p["stock"] < 1:
-        raise Blocked(f"{p['name']} is out of stock.")
-    return {"In stock": p["stock"]}
-
-
-async def text_check(ctx):
-    p, lines = need_product(ctx), ctx["engraving"].strip().splitlines()
-    if len(lines) > p["max_lines"]:
-        raise Blocked(f"The text has {len(lines)} lines. This product has room for {p['max_lines']}.")
-    for line in lines:
-        if len(line.strip()) > p["max_chars"]:
-            raise Blocked(f'"{line.strip()}" has {len(line.strip())} characters. The limit is {p["max_chars"]} per line.')
-    bad = sorted({c for c in "".join(lines) if not (c.isalpha() or c.isdigit() or c in " .,-&+'’!?/:♥")})
-    if bad:
-        raise Blocked("These symbols may not engrave cleanly: " + " ".join(bad))
-    low = ctx["engraving"].lower()
-    ctx["warnings"] = [f'"{b}" may be a protected brand name.' for b in BRANDS if re.search(rf"\b{re.escape(b)}\b", low)]
-    return {"Lines": len(lines), "Longest line": max(len(x.strip()) for x in lines), "Warnings": ctx["warnings"]}
-
-
-async def proof(ctx):
-    lines = [x.strip() for x in ctx["engraving"].strip().splitlines()]
-    size = min(40, int(520 / max(len(x) for x in lines)))
-    y0 = 90 - (len(lines) - 1) * size * 0.6 + size * 0.35
-    texts = "".join(f'<text x="200" y="{y0 + i * size * 1.2:.0f}" font-size="{size}" text-anchor="middle" '
-                    f'font-family="Georgia,serif" fill="#2a1a12">{html.escape(x)}</text>' for i, x in enumerate(lines))
-    ctx["svg"] = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 180"><rect x="10" y="30" width="380" '
-                  f'height="120" rx="14" fill="#c9a27c" stroke="#7d5636" stroke-width="3"/>{texts}</svg>')
-    return {"Result": "Proof drawn", "svg": ctx["svg"]}
-
-
-async def ask_proof(ctx):
-    return {"context": f"Order {ctx['customer']}: {ctx['engraving']}", "svg": ctx["svg"], "fields": [],
-            "warnings": ctx["warnings"]}
-
-
-async def make_job(ctx):
-    p, left = need_product(ctx), db.take_stock(ctx["sku"])
-    db.add_outbox(ctx["run_id"], "Workshop", f"Engrave order {ctx['customer']}",
-                  f"Product: {p['name']} ({p['sku']})\nText exactly as written:\n{ctx['engraving'].strip()}")
-    return {"Result": "Job created", "Stock left": left}
-
-
-async def confirm(ctx):
-    p = need_product(ctx)
-    db.add_outbox(ctx["run_id"], "Customer", f"Confirm order {ctx['customer']}",
-                  f"Hi, thank you for your order! We will engrave this text on your {p['name'].split()[-1].lower()}:\n\n"
-                  f"{ctx['engraving'].strip()}\n\nPlease tell us today if anything should change.")
-    return {"Result": "In the outbox"}
-
-
-STEPS = {
-    "content": dict(product=load_product, safety=safety, listing=write_listing, video=write_video, check=check_content,
-                    approve=ask_content,
-                    tiktok=outbox("TikTok", lambda c: "TikTok caption", lambda c, e: e["caption"]),
-                    vinted=outbox("Vinted (post by hand)", lambda c: e_title(c), lambda c, e: e["description"]),
-                    clip=outbox("Video tool", lambda c: "Video prompt", lambda c, e: e["prompt"])),
-    "message": dict(inbox=message_in, match=match, classify=classify, draft=draft, check=check_reply, approve=ask_reply,
-                    handover=ask_handover,
-                    reply=outbox("Customer", lambda c: f"Reply on {c['channel']}", lambda c, e: e["reply"])),
-    "order": dict(order=order_in, stock=stock, text=text_check, proof=proof, approve=ask_proof, job=make_job,
-                  confirm=confirm),
-}
-
-
-def e_title(ctx):
-    return ctx["edits"]["title"]
-
-
-# ---- engine ----
 _tasks: set[asyncio.Task] = set()
 
 
-def start(flow: str, inputs: dict) -> int:
-    title = {"content": lambda: (db.product(inputs["sku"]) or {}).get("name", "?"),
-             "message": lambda: inputs["message"][:60], "order": lambda: f"Order {inputs['customer']}"}[flow]()
-    run_id = db.create_run(flow, title, inputs, {n["id"]: {"status": "idle"} for n in FLOWS[flow]["nodes"]})
-    spawn(run_id)
+def start(ws: "bots.Workspace", bot: dict, inputs: dict, parent: int | None = None) -> int:
+    settings = ws.settings(bot)
+    if settings["paused"]:
+        raise ValueError(f"{bot['name']} is paused.")
+    run_id = ws.store.create_run(bot["id"], bot["title"](inputs, ws.store)[:70], inputs,
+                                 {n["id"]: {"status": "idle"} for n in bot["nodes"]}, parent, settings["daily_runs"])
+    spawn(ws, run_id)
     return run_id
 
 
-def spawn(run_id: int) -> None:
-    task = asyncio.create_task(execute(run_id))
+def spawn(ws, run_id: int) -> None:
+    task = asyncio.create_task(execute(ws, run_id))
     _tasks.add(task)
     task.add_done_callback(_tasks.discard)
 
 
-async def execute(run_id: int) -> None:
-    run = db.get_run(run_id)
-    flow, ctx, steps = run["flow"], {**run["ctx"], "run_id": run_id}, run["steps"]
-    for n in FLOWS[flow]["nodes"]:
+async def execute(ws, run_id: int) -> None:
+    run = ws.store.run(run_id)
+    bot, ctx, steps = ws.bot(run["bot"]), run["ctx"], run["steps"]
+    tools = Tools(ws, bot, run_id)
+
+    def save(status):
+        ws.store.update_run(run_id, status, ctx, steps)
+
+    for n in bot["nodes"]:
         nid = n["id"]
-        if steps[nid]["status"] in ("done", "skipped"):
+        if steps.get(nid, {}).get("status") in ("done", "skipped"):
             continue
         if nid in ctx.get("skip", []):
             steps[nid] = {"status": "skipped"}
             continue
         steps[nid] = {"status": "running"}
-        db.update_run(run_id, "running", ctx, steps)
+        save("running")
         try:
             await asyncio.sleep(config.STEP_DELAY)
-            output = await STEPS[flow][nid](ctx)
+            output = await bot["steps"][nid](ctx, tools)
         except Blocked as err:
             steps[nid] = {"status": "blocked", "output": {"Stopped": str(err)}}
-            return db.update_run(run_id, "blocked", ctx, steps)
+            return save("blocked")
         except Exception as err:
             log.exception("run %s failed at %s", run_id, nid)
-            detail = str(err) if isinstance(err, ValueError) else f"{type(err).__name__}. See the server log."
+            detail = str(err) if type(err) is ValueError else f"{type(err).__name__}. See the window where the app runs."
             steps[nid] = {"status": "failed", "output": {"Error": detail}}
-            return db.update_run(run_id, "failed", ctx, steps)
+            return save("failed")
         if n["kind"] == "human":
             steps[nid] = {"status": "waiting", "output": output}
-            return db.update_run(run_id, "waiting", ctx, steps)
+            return save("waiting")
         steps[nid] = {"status": "done", "output": output}
-        db.update_run(run_id, "running", ctx, steps)
-    db.update_run(run_id, "done", ctx, steps)
+        save("running")
+    save("done")
 
 
-def decide(run_id: int, approve: bool, edits: dict[str, str]) -> None:
-    run = db.get_run(run_id)
+def decide(ws, run_id: int, approve: bool, edits: dict[str, str], redo: bool = False) -> None:
+    run = ws.store.run(run_id)
     if not run:
         raise LookupError("Run not found.")
     waiting = next((k for k, s in run["steps"].items() if s["status"] == "waiting"), None)
     if not waiting:
         raise ValueError("This run is not waiting for you.")
-    step = run["steps"][waiting]
-    values = {f["key"]: edits.get(f["key"], f["value"]).strip() for f in step["output"]["fields"]}
-    if approve and any(not v for v in values.values()):
+    if busy(ws, run_id):
+        raise ValueError("Something in this step is still being made. Wait until it is finished.")
+    asked = run["steps"][waiting]["output"]
+    values = {f["key"]: edits.get(f["key"], f["value"]).strip() for f in asked["fields"]}
+    if approve and any(not values[f["key"]] and not f.get("optional") for f in asked["fields"]):
         raise ValueError("Fill in every field before you approve.")
-    if not db.claim_waiting(run_id):
+    for f in asked["fields"]:
+        if approve and f.get("options") and values[f["key"]] not in f["options"]:
+            raise ValueError(f"{f['label']}: choose one of the options.")
+    check = ws.bot(run["bot"]).get("validate", {}).get(waiting)
+    if approve and check and (problems := check(run["ctx"], values)):
+        raise ValueError("Fix this first: " + " ".join(problems))
+    if approve and asked.get("upload") and not run["ctx"].get(asked["upload"]):
+        raise ValueError("Choose the video file first.")
+    if redo and not asked.get("redo"):
+        raise ValueError("This step cannot be repeated.")
+    if not ws.store.claim(run_id):
         raise ValueError("This run was already decided.")
+    if redo:
+        # Your changes count for the new try, for example a changed picture prompt.
+        run["ctx"]["edits"] = {**run["ctx"].get("edits", {}), **{k: v for k, v in values.items() if v}}
+        order = list(run["steps"])
+        for nid in order[order.index(asked["redo"]["step"]):order.index(waiting) + 1]:
+            if run["steps"][nid]["status"] != "skipped":
+                run["steps"][nid] = {"status": "idle"}
+        ws.store.update_run(run_id, "running", run["ctx"], run["steps"])
+        return spawn(ws, run_id)
     if not approve:
         run["steps"][waiting] = {"status": "rejected", "output": {"Result": "You rejected this"}}
-        return db.update_run(run_id, "rejected", run["ctx"], run["steps"])
-    run["ctx"]["edits"] = values
+        return ws.store.update_run(run_id, "rejected", run["ctx"], run["steps"])
+    run["ctx"]["edits"] = {**run["ctx"].get("edits", {}), **values}
     run["steps"][waiting] = {"status": "done", "output": {"Result": "You approved this", **values}}
-    db.update_run(run_id, "running", run["ctx"], run["steps"])
-    spawn(run_id)
+    ws.store.update_run(run_id, "running", run["ctx"], run["steps"])
+    spawn(ws, run_id)
+
+
+def retry(ws, run_id: int, changes: dict[str, str] | None = None) -> None:
+    """Continue a stopped run at the step that stopped. Finished steps are kept, so you do not pay for them twice.
+    changes: settings the bot allows you to change on the way, for example a cheaper cost mode."""
+    run = ws.store.run(run_id)
+    if not run:
+        raise LookupError("Run not found.")
+    settable = ws.bot(run["bot"]).get("retry_settable", {})
+    for key, value in (changes or {}).items():
+        if value not in settable.get(key, ()):
+            raise ValueError(f"{key} cannot be set to {value} here.")
+    if run["status"] not in ("failed", "blocked") or not ws.store.claim(run_id, run["status"]):
+        raise ValueError("This run has not stopped.")
+    run["ctx"].update(changes or {})
+    for nid, step in run["steps"].items():
+        if step["status"] in ("failed", "blocked", "running"):
+            run["steps"][nid] = {"status": "idle"}
+    ws.store.update_run(run_id, "running", run["ctx"], run["steps"])
+    spawn(ws, run_id)
+
+
+def attach(ws, run_id: int, name: str) -> None:
+    """Add a file you made yourself to a waiting run."""
+    run = ws.store.run(run_id)
+    step = next((s for s in run["steps"].values() if s["status"] == "waiting"), None) if run else None
+    if not step or not step["output"].get("upload"):
+        raise ValueError("This run is not waiting for a file.")
+    run["ctx"][step["output"]["upload"]] = name
+    step["output"]["file"] = name
+    ws.store.update_run(run_id, "waiting", run["ctx"], run["steps"])
+
+
+# ---- board steps: a waiting step that shows several items (for example one picture per scene), each with its own
+# buttons. An action changes ctx in the background; then the step is drawn again from ctx. One action per run at a
+# time, so two clicks cannot overwrite each other.
+_busy: dict[tuple[str, int], dict[str, str]] = {}
+_locks: dict[tuple[str, int], asyncio.Lock] = {}
+
+
+def busy(ws, run_id: int) -> dict[str, str]:
+    """What is being made right now in this run: item id -> action."""
+    return dict(_busy.get((ws.id, run_id), {}))
+
+
+def act(ws, run_id: int, item: str, action: str, payload: dict) -> None:
+    run = ws.store.run(run_id)
+    if not run:
+        raise LookupError("Run not found.")
+    waiting = next((k for k, s in run["steps"].items() if s["status"] == "waiting"), None)
+    if not waiting or "board" not in run["steps"][waiting]["output"]:
+        raise ValueError("This run is not waiting for a choice on single items.")
+    bot = ws.bot(run["bot"])
+    fn = bot.get("actions", {}).get(action)
+    allowed = {i["id"]: i.get("actions", []) for i in run["steps"][waiting]["output"]["board"]}
+    if not fn or item not in allowed or action not in allowed[item]:
+        raise ValueError("This action is not possible here.")
+    key = (ws.id, run_id)
+    if item in _busy.get(key, {}):
+        raise ValueError("This is already being made. Wait a moment.")
+    _busy.setdefault(key, {})[item] = action
+    task = asyncio.create_task(_act(ws, bot, run_id, waiting, item, action, fn, payload))
+    _tasks.add(task)
+    task.add_done_callback(_tasks.discard)
+
+
+async def _act(ws, bot, run_id, waiting, item, action, fn, payload) -> None:
+    key = (ws.id, run_id)
+    try:
+        async with _locks.setdefault(key, asyncio.Lock()):
+            run = ws.store.run(run_id)
+            ctx, tools = run["ctx"], Tools(ws, bot, run_id)
+            problems = ctx.setdefault("problems", {})
+            problems.pop(item, None)
+            try:
+                await fn(ctx, tools, item, payload)
+            except (Blocked, ValueError) as err:
+                problems[item] = str(err)
+            except Exception:
+                log.exception("run %s: %s on %s failed", run_id, action, item)
+                problems[item] = "Something went wrong. See the window where the app runs."
+            output = await bot["steps"][waiting](ctx, tools)
+            latest = ws.store.run(run_id)
+            if latest["status"] != "waiting" or latest["steps"][waiting]["status"] != "waiting":
+                return  # you decided in the meantime
+            latest["steps"][waiting] = {"status": "waiting", "output": output}
+            ws.store.update_run(run_id, "waiting", ctx, latest["steps"])
+    finally:
+        _busy.get(key, {}).pop(item, None)
+
+
+async def repeat_forever() -> None:
+    """Start bots that should work on their own every few days. Each run still waits for your approval.
+    The first check is a minute after the start, so a restart never starts work at once."""
+    await asyncio.sleep(60)
+    while True:
+        for ws in list(bots.ALL.values()):
+            for bot in ws.bots():
+                days = ws.settings(bot)["every_days"]
+                if not bot.get("can_repeat") or not days or not ws.store.due(bot["id"], days):
+                    continue
+                try:
+                    start(ws, bot, bot["from_text"]("", Tools(ws, bot, 0)))
+                except (ValueError, Blocked) as err:
+                    log.info("%s did not start on its own: %s", bot["id"], err)
+        await asyncio.sleep(300)

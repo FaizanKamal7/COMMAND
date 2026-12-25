@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "story_gift idea",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["title", "angle", "hook_type", "engraving_tone", "occasion", "cast_id", "product_id", "engraving",
+               "hook_text", "scenes", "caption"],
+  "properties": {
+    "title": {"type": "string", "minLength": 1, "maxLength": 60},
+    "angle": {"enum": ["partner_funny", "partner_romantic", "dad_wholesome", "dad_funny", "friend_funny", "anniversary", "long_distance"]},
+    "hook_type": {"enum": ["question", "pov", "cold_open", "bold_statement"]},
+    "engraving_tone": {"enum": ["funny", "cheeky_mild", "warm", "romantic"]},
+    "occasion": {"enum": ["none", "valentinstag", "geburtstag", "jahrestag", "vatertag", "weihnachten"]},
+    "cast_id": {"type": "string", "minLength": 1},
+    "product_id": {"type": "string", "minLength": 1},
+    "engraving": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["line1", "line2"],
+      "properties": {
+        "line1": {"type": "string", "minLength": 1, "maxLength": 28},
+        "line2": {"type": "string", "maxLength": 28}
+      }
+    },
+    "hook_text": {"type": "string", "minLength": 1, "maxLength": 70},
+    "scenes": {
+      "type": "array",
+      "minItems": 7,
+      "maxItems": 7,
+      "prefixItems": [
+        {"$ref": "#/$defs/scene", "properties": {"id": {"const": "S1"}, "role": {"const": "hook"}}},
+        {"$ref": "#/$defs/scene", "properties": {"id": {"const": "S2"}, "role": {"const": "problem"}}},
+        {"$ref": "#/$defs/scene", "properties": {"id": {"const": "S3"}, "role": {"const": "discovery"}}},
+        {"$ref": "#/$defs/scene", "properties": {"id": {"const": "S4"}, "role": {"const": "product"}}},
+        {"$ref": "#/$defs/scene", "properties": {"id": {"const": "S5"}, "role": {"const": "engraving"}}},
+        {"$ref": "#/$defs/scene", "properties": {"id": {"const": "S6"}, "role": {"const": "reaction"}}},
+        {"$ref": "#/$defs/scene", "properties": {"id": {"const": "S7"}, "role": {"const": "payoff"}}}
+      ]
+    },
+    "caption": {"type": "string", "minLength": 1, "maxLength": 300}
+  },
+  "$defs": {
+    "scene": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "role", "type", "image_prompt", "vo"],
+      "properties": {
+        "id": {"type": "string"},
+        "role": {"type": "string"},
+        "type": {"enum": ["clip", "still"]},
+        "image_prompt": {"type": "string", "minLength": 1, "maxLength": 900},
+        "motion": {"type": "string", "maxLength": 400},
+        "zoom": {"enum": ["in", "out", "pan_left", "pan_right"]},
+        "vo": {"type": "string", "minLength": 1, "maxLength": 120}
+      }
+    }
+  }
+}

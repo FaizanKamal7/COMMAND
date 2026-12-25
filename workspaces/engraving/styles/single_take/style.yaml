@@ -1,0 +1,16 @@
+# The original flow with an opening picture: two checked pictures, one 8-second AI clip, three serif lines on screen and an end card.
+# Its steps live in workspaces/engraving/video.py ; recipe.py only registers them.
+name: single_take
+title: Single take
+description: A 2-second opening picture, then one 8-second clip, with three lines of text and an end card.
+status: active
+scenes:
+  - {id: S1, role: moment, type: clip, min: 8, max: 8}
+captions: {style: serif_lines, lines: 3}
+end_card: {seconds: 2, shows: [business name, question]}
+cost_modes:
+  auto: {label: Automatic AI video, estimate: 0.65}
+  photo: {label: Moving photo, estimate: 0.09}
+  flow: {label: Free, with Google Flow, estimate: 0}
+default_cost_mode: auto
+variants: {}

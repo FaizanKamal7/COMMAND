@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Engraving Ops</title>
+<title>Bot Control</title>
 <link rel="icon" href="data:,">
 <style>
 :root{--bg:#e6ebea;--panel:#f7f9f8;--ink:#16211f;--soft:#566461;--line:#c3cdca;
- --data:#4b6172;--ai:#0f6f73;--rule:#5d5a8a;--human:#9a5b00;--out:#2f6b3a;--bad:#a3271f;
+ --data:#4b6172;--ai:#0f6f73;--rule:#5d5a8a;--human:#9a5b00;--out:#2f6b3a;--bot:#0f6f73;--boss:#16211f;--bad:#a3271f;
  --head:"Bahnschrift","DIN Alternate","Barlow Condensed","Segoe UI",sans-serif;--body:"Segoe UI",system-ui,sans-serif}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--body)}
@@ -22,7 +22,7 @@ nav button[aria-current=page]{background:#2c3b38;color:#fff}
 #mode{margin-left:auto;font-size:14px;color:#b9c7c3}
 main{max-width:1320px;margin:0 auto;padding:24px}
 .muted{color:var(--soft)}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px;min-width:0}
 .picker{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
 .picker button,.btn{background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:8px 15px;cursor:pointer}
 .picker button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
@@ -75,102 +75,287 @@ dt{color:var(--soft)}dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
 #toast.bad{background:var(--bad)}
 @media(max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}main{padding:16px}#mode{margin-left:0}}
 @media(prefers-reduced-motion:reduce){.edge.live{animation:none}}
+header select{width:auto;min-height:36px;margin:0;background:#2c3b38;color:#fff;border-color:#4a5c58;padding:5px 10px}
+.host{border:2px solid var(--ink);border-radius:12px;background:var(--panel);margin-top:16px}
+.host>p{margin:0;background:var(--ink);color:#eef3f1;padding:8px 16px;border-radius:9px 9px 0 0;display:flex;gap:4px 22px;flex-wrap:wrap}
+.host .canvas-wrap{border:0}
+.colhead{position:absolute;top:14px;font-size:14px;font-weight:600;color:var(--soft)}
+.map .node{width:210px;height:72px}
+.map .edge.dim{opacity:.25}
+.map .node.off{opacity:.5;border-style:dashed}
+.outside{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin:10px 0 24px}
+.outside div{border:1.5px dashed #93a19d;border-radius:9px;padding:10px 14px}
+ul.plain{margin:6px 0 0;padding-left:20px}
+table{width:100%;border-collapse:collapse;margin-top:10px}
+th{text-align:left;font-size:14px;color:var(--soft);font-weight:600}
+th,td{padding:8px 14px 8px 0;border-bottom:1px solid var(--line);vertical-align:top}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+.mini{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px;align-items:end}
+.row{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap;align-items:center}
+.shot{display:block;max-height:520px;max-width:100%;border-radius:10px;margin-top:14px;background:#16211f}
+.photos{display:flex;gap:12px;flex-wrap:wrap;margin-top:12px}.photos figure{margin:0;text-align:center}
+.photos img{width:120px;height:120px;object-fit:cover;border-radius:8px;display:block;margin-bottom:6px}
+.steps{margin:8px 0 0;padding-left:22px}.steps li{padding:4px 0}
+a.btn{text-decoration:none;color:inherit;display:inline-block}
+.link{background:none;border:0;padding:0;text-decoration:underline;cursor:pointer;color:var(--ai)}
+.canvas.wide .node{width:122px;padding:9px}.canvas.wide .node b{font-size:14px}
+.runs .when{display:block;font-size:13px;color:var(--soft)}
+.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}
+.gallery .panel{padding:14px}.gallery .shot{margin-top:8px;width:100%;max-height:440px;object-fit:contain}
+.gallery details{margin-top:8px;font-size:14px}.gallery summary{cursor:pointer;color:var(--ai)}
+.gallery pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.45 var(--body);margin:6px 0 0;background:#e6ebea;border-radius:6px;padding:8px}
+.rate{display:flex;gap:8px;margin-top:10px}.rate .btn{padding:6px 12px}.rate .btn[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.tag{display:inline-block;font-size:12px;font-weight:600;border-radius:5px;padding:1px 7px;background:#dfe6e4;margin-right:6px}
+.tag.good{background:#d9eedd;color:var(--out)}.tag.bad{background:#fbeae8;color:var(--bad)}
+.lessons li{padding:7px 0;border-top:1px solid var(--line);display:flex;gap:12px;justify-content:space-between;align-items:flex-start}
+.lessons{list-style:none;margin:8px 0 0;padding:0}
+.board{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin-top:14px}
+.board .item{border:1px solid var(--line);border-radius:9px;padding:10px;background:#fff}
+.board .item.ok{border-color:var(--out);box-shadow:0 0 0 2px color-mix(in srgb,var(--out) 25%,transparent)}
+.board .shot{max-height:340px;width:100%;object-fit:contain;margin-top:8px}
+.board textarea{min-height:90px;font-size:14px}.board .row{margin-top:8px}.board .btn{padding:6px 11px}
+.badge{display:block;font-size:13px;border-radius:5px;padding:3px 8px;margin-top:6px}
+.badge.ok{background:#d9eedd;color:var(--out)}.badge.warn{background:#fdf0d8;color:#7a4b00}.badge.bad{background:#fbeae8;color:var(--bad)}.badge.info{background:#e6ebea;color:var(--soft)}
+audio{width:100%;margin-top:8px}
+.inline{display:flex;gap:8px;align-items:center;font-weight:400}.inline input{width:auto;min-height:0;margin:0}
+.cast{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-top:10px}
+.pic{display:flex;gap:10px;flex-wrap:wrap}.pic figure{margin:0;width:140px}.pic img{width:140px;height:220px;object-fit:cover;border-radius:8px;background:#dfe6e4;display:block}
+.pic .empty{width:140px;height:220px;border:1.5px dashed #93a19d;border-radius:8px;display:grid;place-items:center;color:var(--soft);font-size:13px;text-align:center}
+.stats input{width:84px;min-height:34px;padding:4px 6px}
 </style>
 </head>
 <body>
-<header><h1>Engraving Ops</h1><nav id="nav" aria-label="Main"></nav><span id="mode"></span></header>
+<header><h1>Bot Control</h1><select id="ws" aria-label="Workspace"></select><nav id="nav" aria-label="Main"></nav><span id="mode"></span></header>
 <main id="main"></main>
 <div id="toast" role="status" hidden></div>
 <script>
 const KIND={data:'Your data',ai:'AI',rule:'Check',human:'You',out:'Result'};
 const STATUS={idle:'',running:'Running',done:'Done',waiting:'Waiting',blocked:'Stopped',failed:'Error',rejected:'Rejected',skipped:'Not needed'};
-const S={tab:'flows',flow:'content',run:null,node:null,data:null,edit:null};
+const S={tab:'map',ws:null,sys:null,data:null,bot:'manager',run:null,node:null,edit:null,form:null};
 const $=q=>document.querySelector(q);
 // Text goes in as text nodes, so a customer message can never run as code.
 function el(tag,props={},...kids){const e=document.createElement(tag);
   for(const[k,v]of Object.entries(props)){if(v==null||v===false)continue;
     if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else if(k==='class')e.className=v;else if(k==='value')e.value=v;else e.setAttribute(k,v===true?'':v)}
   e.append(...kids.flat().filter(k=>k!=null&&k!==false));return e}
-async function api(path,body){
-  const r=await fetch('/api/'+path,body?{method:'POST',headers:{'Content-Type':'application/json','X-App':'1'},body:JSON.stringify(body)}:{});
+async function api(path,body){let r;
+  try{r=await fetch('/api/'+path,body?{method:'POST',headers:{'Content-Type':'application/json','X-App':'1'},body:JSON.stringify(body)}:{})}
+  catch{throw Error('The app is not running. Start it again with start.bat.')}
   const j=await r.json().catch(()=>({}));
   if(!r.ok){const d=j.detail;throw Error(Array.isArray(d)?d.map(x=>x.loc.at(-1).replaceAll('_',' ')+': '+x.msg).join('. '):d||'The server did not answer.')}
   return j}
+const W=(path,body)=>api(`ws/${S.ws}`+(path?'/'+path:''),body);
 let tt;function toast(m,bad){const t=$('#toast');t.textContent=m;t.className=bad?'bad':'';t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,bad?7000:3000)}
 const safe=fn=>async(...a)=>{try{await fn(...a)}catch(e){toast(e.message,true)}};
-async function load(){S.data=await api('state')}
+async function load(){S.sys=await api('system');if(!S.sys.workspaces.some(w=>w.id===S.ws))S.ws=S.sys.workspaces[0].id;S.data=await W();if(!bot())S.bot='manager';
+  if(S.tab==='history')S.hist=await W('history');if(S.tab==='catalog')S.cat=await W('catalog');if(S.tab==='experiments')S.exp=await W('experiments')}
+const bot=(id=S.bot)=>S.data.bots.find(b=>b.id===id),space=()=>S.sys.workspaces.find(w=>w.id===S.ws),money=x=>'$'+x.toFixed(x&&x<.1?4:2);
+const go=(tab,more={})=>safe(async()=>{Object.assign(S,{tab,edit:null,form:null},more);await load();draw()})();
 function drawNav(){const w=S.data.waiting.length,o=S.data.outbox.filter(x=>!x.done).length;
-  $('#nav').replaceChildren(...[['flows','Flows'],['approvals','Approvals',w],['outbox','Outbox',o],['products','Products']].map(([id,l,n])=>
-    el('button',{'aria-current':S.tab===id&&'page',onclick:safe(async()=>{S.tab=id;S.edit=null;await load();draw()})},l,n?el('span',{class:'count'},String(n)):null)));
-  $('#mode').textContent=S.data.live_ai?'Live AI (Claude)':'Demo mode: fixed sample text, no AI cost'}
-function draw(){drawNav();$('#main').replaceChildren(...({flows:flowsView,approvals:approvalsView,outbox:outboxView,products:productsView})[S.tab]())}
+  $('#ws').replaceChildren(...S.sys.workspaces.map(x=>el('option',{value:x.id},x.name)),el('option',{value:''},'New workspace…'));$('#ws').value=S.ws;
+  $('#nav').replaceChildren(...[['map','Map'],['business','Business'],['bots','Bots'],['approvals','Approvals',w],['outbox','Outbox',o],['history','History'],space().has_products&&['products','Products'],space().has_styles&&['catalog','Catalog'],space().has_styles&&['experiments','Experiments'],['system','System']].filter(Boolean).map(([id,l,n])=>
+    el('button',{'aria-current':S.tab===id&&'page',onclick:()=>go(id)},l,n?el('span',{class:'count'},String(n)):null)));
+  $('#mode').textContent=(S.sys.host.dry_run?'DRY RUN, nothing is paid. ':'')+(S.sys.host.model?'AI writing: on':'AI writing: off')+', AI pictures and video: '+(S.sys.host.live_media?'on':'off (free placeholders)')}
+function draw(){drawNav();$('#main').replaceChildren(...({map:mapView,business:businessView,bots:botsView,approvals:approvalsView,outbox:outboxView,history:historyView,products:productsView,catalog:catalogView,experiments:experimentsView,system:systemView,newws:newWorkspace})[S.tab]().flat().filter(Boolean))}
+// Times are stored in UTC; show them in your own time zone.
+const when=t=>t?new Date(t.replace(' ','T')+'Z').toLocaleString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'';
+const page=(h,p,...btn)=>el('div',{class:'head'},el('div',{},el('h2',{},h),el('p',{class:'muted'},p)),...btn);
+const NS='http://www.w3.org/2000/svg';
+function wires(){const s=document.createElementNS(NS,'svg');s.setAttribute('class','edges');s.setAttribute('aria-hidden','true');return s}
+function wire(svg,d,cls){const p=document.createElementNS(NS,'path');p.setAttribute('d',d);p.setAttribute('class','edge '+cls);svg.append(p)}
 
-function flowsView(){const f=S.data.flows[S.flow];
-  return[el('div',{class:'picker',role:'group','aria-label':'Choose a flow'},Object.entries(S.data.flows).map(([id,x])=>
-      el('button',{'aria-pressed':String(id===S.flow),onclick:()=>{S.flow=id;S.run=S.node=null;draw()}},x.name))),
-    el('h2',{},f.name),el('p',{class:'muted',style:'margin:4px 0 0'},f.summary),startForm(f),
-    el('div',{class:'canvas-wrap',id:'canvas'},canvas(f)),
+// ---- map: who does what, with which resources, on which computer ----
+const RES=[['ai','Writing AI','ai',()=>S.sys.host.model||'Prepared samples, no key'],['media','Google pictures and video','ai',()=>S.sys.host.live_media?'On, paid per use':'No key yet'],['profile','Business information','data',()=>S.data.photos.length+' photos'],['products','Product database','data',()=>S.data.products.length+' products'],
+  ['human','You','human',()=>S.data.waiting.length+' waiting for you'],['outbox','Outbox','out',()=>S.data.outbox.filter(x=>!x.done).length+' open items']];
+const uses=(b,r)=>r==='human'?b.asks_you:b.allow.includes(r)||r==='products'&&b.allow.includes('stock');
+function botState(b){return b.settings.paused?'Paused':b.stats.running?'Running':b.stats.waiting?b.stats.waiting+' waiting':'Ready'}
+function mapView(){const h=S.sys.host,w=space(),b=bot();
+  return[page(w.name,w.description||'One separate team of bots with its own data.',el('button',{class:'btn go',onclick:()=>go('bots',{form:{}})},'Add bot')),
+    startHere(),el('div',{class:'host'},el('p',{},el('b',{},'Runs on: '+h.name),el('span',{},h.system),el('span',{},h.address),el('span',{},h.private?'Only this computer can open it':'Password protected')),
+      el('div',{class:'canvas-wrap'},mapCanvas())),
+    w.connections.length?el('h3',{style:'margin-top:22px'},'Outside services'):null,
+    w.connections.length?el('div',{class:'outside'},w.connections.map(c=>el('div',{},el('b',{},c.name+': '+c.state),el('br'),el('span',{class:'muted'},c.text)))):el('div',{style:'height:18px'}),
+    el('div',{class:'cols'},el('section',{class:'panel'},botCard(b)),el('section',{class:'panel',id:'runs'},runsList()))]}
+function startHere(){if(!bot('videos')||S.data.outbox.some(x=>x.file))return null;
+  const li=(ok,t,act,f)=>el('li',{},t+' ',ok?el('span',{class:'st done'},'Done'):el('button',{class:'link',onclick:f},act));
+  return el('section',{class:'panel',style:'margin-bottom:16px'},el('h3',{},'Make your first video'),el('ol',{class:'steps'},
+    li(!!S.data.profile.name,'Write down your business name, style and story themes.','Open Business',()=>go('business')),
+    li(S.data.photos.length>0,'Add photos of your real strap, so the video shows your product.','Add photos',()=>go('business')),
+    li(false,'Let the Video maker invent a story and make the video.','Open Video maker',()=>go('bots',{bot:'videos',run:null,node:null}))))}
+function mapCanvas(){const team=S.data.bots.filter(b=>b.id!=='manager'),res=RES.filter(r=>S.data.bots.some(b=>uses(b,r[0]))),BW=210,BH=72,GAP=100,TOP=48,RH=92;
+  const rows=Math.max(team.length,res.length,1),width=48+BW*3+GAP*2,height=TOP+rows*RH+8,mid=n=>TOP+(rows-n)*RH/2,x=[24,24+BW+GAP,24+2*(BW+GAP)],pos={};
+  pos.manager=[x[0],mid(1)];team.forEach((b,i)=>pos[b.id]=[x[1],mid(team.length)+i*RH]);res.forEach((r,i)=>pos['r:'+r[0]]=[x[2],mid(res.length)+i*RH]);
+  const svg=wires(),curve=(a,b)=>{const x1=a[0]+BW,y1=a[1]+BH/2,x2=b[0],y2=b[1]+BH/2,m=(x1+x2)/2;return`M${x1} ${y1}C${m} ${y1} ${m} ${y2} ${x2} ${y2}`};
+  const on=id=>S.bot===id;
+  team.forEach(b=>wire(svg,curve(pos.manager,pos[b.id]),b.stats.running?'live':on('manager')||on(b.id)?'on':'dim'));
+  team.forEach(b=>res.forEach(r=>uses(b,r[0])&&wire(svg,curve(pos[b.id],pos['r:'+r[0]]),b.stats.running&&r[0]==='ai'?'live':on(b.id)?'on':'dim')));
+  const box=(id,label,kind,state,k,click,cls='')=>el(click?'button':'div',{class:'node '+cls,'aria-pressed':click&&String(on(id)),style:`left:${pos[id][0]}px;top:${pos[id][1]}px;--k:var(--${k});${click?'':'cursor:default'}`,onclick:click},el('span',{class:'kind'},kind),el('b',{},label));
+  const pick=id=>()=>{S.bot=id;draw()},all=[bot('manager'),...team];
+  return el('div',{class:'canvas map',style:`width:${width}px;height:${height}px`},svg,['Takes your tasks','Do the work','What they use'].map((t,i)=>el('span',{class:'colhead',style:`left:${x[i]}px`},t)),
+    all.map(b=>box(b.id,b.name,botState(b),0,b.id==='manager'?'boss':'bot',pick(b.id),b.settings.paused?'off':'')),
+    res.map(r=>box('r:'+r[0],r[1],r[3](),0,r[2],null)),
+    team.length?null:el('p',{class:'muted',style:`position:absolute;left:${x[1]}px;top:${mid(1)}px;width:${BW}px;margin:0`},'No bots yet. Press Add bot to create the first one.'))}
+function botCard(b){const s=b.settings,P=S.sys.permissions,can=Object.keys(P).filter(p=>b.allow.includes(p)),not=Object.keys(P).filter(p=>!b.allow.includes(p));
+  const save=(more,msg)=>safe(async()=>{await W(`bots/${b.id}/settings`,{...s,...more()});await load();draw();toast(msg)});
+  const every=el('input',{type:'number',min:0,max:60,value:s.every_days}),runs=el('input',{type:'number',min:0,value:s.daily_runs}),bud=el('input',{type:'number',min:0,step:'0.5',value:s.budget});
+  return[el('h3',{},b.name),el('p',{class:'muted',style:'margin:4px 0 0'},b.job),
+    el('dl',{},el('dt',{},'Status'),el('dd',{},botState(b)),el('dt',{},'Can'),el('dd',{},can.map(p=>P[p]).join('\n')),el('dt',{},'Cannot'),el('dd',{},not.map(p=>P[p]).join('\n')),
+      el('dt',{},'Runs today'),el('dd',{},`${b.stats.runs_today} of ${s.daily_runs}`),el('dt',{},'AI cost this month'),el('dd',{},`${money(b.stats.cost)} of ${money(s.budget)} (estimate)`)),
+    el('div',{class:'mini'},el('label',{},'Max runs per day',runs),el('label',{},'Max AI cost per month ($)',bud),b.can_repeat?el('label',{},'New idea on its own every … days (0 = never)',every):null),
+    el('div',{class:'row'},el('button',{class:'btn go',onclick:()=>go('bots',{bot:b.id,run:null,node:null})},'Open bot'),
+      el('button',{class:'btn',onclick:save(()=>({daily_runs:+runs.value,budget:+bud.value,every_days:+every.value}),'Settings saved')},'Save settings'),
+      el('button',{class:'btn',onclick:save(()=>({paused:!s.paused}),s.paused?'Bot is on':'Bot is paused')},s.paused?'Turn on':'Pause'))]}
+
+// ---- bots: run one and watch it ----
+function botsView(){if(S.form)return[botForm(S.form)];const b=bot();
+  return[el('div',{class:'picker',role:'group','aria-label':'Choose a bot'},S.data.bots.map(x=>
+      el('button',{'aria-pressed':String(x.id===S.bot),onclick:()=>{S.bot=x.id;S.run=S.node=null;draw()}},x.name)),el('button',{onclick:()=>{S.form={};draw()}},'+ Add bot')),
+    el('div',{class:'head',style:'margin:0'},el('div',{},el('h2',{},b.name),el('p',{class:'muted'},b.job)),b.custom?el('button',{class:'btn',onclick:()=>{S.form=b.custom;draw()}},'Edit bot'):null),
+    b.settings.paused?el('div',{class:'warn'},'This bot is paused. Turn it on from the Map.'):null,startForm(b),
+    el('div',{class:'canvas-wrap',id:'canvas'},canvas(b)),
     el('div',{class:'legend'},Object.entries(KIND).map(([k,l])=>el('span',{style:`--k:var(--${k})`},el('i'),l))),
-    el('div',{class:'cols'},el('section',{class:'panel',id:'detail'},detail(f)),el('section',{class:'panel',id:'runs'},runsList()))]}
-function startForm(f){return el('form',{id:'start',onsubmit:safe(async e=>{e.preventDefault();
-    const vals=Object.fromEntries(new FormData(e.target)),r=await api('runs',{flow:S.flow,inputs:vals});await openRun(r.id);for(const i of f.inputs){const x=$(`#start [name=${i.key}]`);if(x)x.value=vals[i.key]}})},
-  f.inputs.map(i=>el('label',{class:i.type==='text'&&'wide'},i.label,
-    i.type==='product'?el('select',{name:i.key},S.data.products.map(p=>el('option',{value:p.sku},p.name+(p.sample?' (example)':'')))):
+    el('div',{class:'cols'},el('section',{class:'panel',id:'detail'},detail(b)),el('section',{class:'panel',id:'runs'},runsList()))]}
+function startForm(b){return el('form',{id:'start',onsubmit:safe(async e=>{e.preventDefault();
+    const vals=Object.fromEntries(new FormData(e.target)),r=await W(`bots/${b.id}/run`,{inputs:vals});await openRun(r.id);
+    for(const i of b.inputs){const x=$(`#start [name=${i.key}]`);if(x)x.value=vals[i.key]}})},
+  b.inputs.map(i=>el('label',{class:i.type==='text'&&'wide'},i.label,
+    i.type==='product'?el('select',{name:i.key},S.data.products.map(p=>el('option',{value:p.sku,selected:p.sku===i.default},p.name+(p.sample?' (example)':'')))):
     i.type==='select'?el('select',{name:i.key},i.options.map(o=>el('option',{},o))):
-    i.type==='text'?el('textarea',{name:i.key,required:true,maxlength:2000}):el('input',{name:i.key,required:true,maxlength:60}))),
-  el('button',{class:'btn go'},'Run flow'))}
-const W=140,HH=78,GX=36,RY=96,P=24;
-function canvas(f){const cols=Math.max(...f.nodes.map(n=>n.col))+1,w=P*2+cols*W+(cols-1)*GX,h=P*2+RY*2+HH;
-  const pos=Object.fromEntries(f.nodes.map(n=>[n.id,{x:P+n.col*(W+GX),y:P+n.row*RY}]));
-  const st=id=>S.run?.steps[id]?.status||'idle',ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
-  svg.setAttribute('class','edges');svg.setAttribute('aria-hidden','true');
-  for(const e of f.edges){const[a,b]=e.split('>'),p=pos[a],q=pos[b],x1=p.x+W,y1=p.y+HH/2,x2=q.x,y2=q.y+HH/2,m=x2-GX/2;
-    const path=document.createElementNS(ns,'path');path.setAttribute('d',y1===y2?`M${x1} ${y1}H${x2}`:`M${x1} ${y1}H${m-8}C${m} ${y1} ${m} ${y1} ${m} ${y1+(y2>y1?8:-8)}V${y2-(y2>y1?8:-8)}C${m} ${y2} ${m} ${y2} ${m+8} ${y2}H${x2}`);
-    const on=st(a)==='done'&&!['idle','skipped'].includes(st(b));
-    path.setAttribute('class','edge'+(st(b)==='running'&&st(a)==='done'?' live':on?' on':''));svg.append(path)}
-  return el('div',{class:'canvas',style:`width:${w}px;height:${h}px`},svg,f.nodes.map(n=>
+    i.type==='text'?el('textarea',{name:i.key,required:true,maxlength:4000}):el('input',{name:i.key,required:!i.optional,maxlength:i.optional?300:60}))),
+  el('button',{class:'btn go',disabled:b.settings.paused},'Run bot'))}
+const HH=78,RY=96;
+function canvas(b){const cols=Math.max(...b.nodes.map(n=>n.col))+1,wide=cols>7,NW=wide?122:140,GX=wide?16:36,P=wide?14:24,rows=Math.max(...b.nodes.map(n=>n.row)),w=P*2+cols*NW+(cols-1)*GX,h=P*2+RY*rows+HH;
+  const pos=Object.fromEntries(b.nodes.map(n=>[n.id,{x:P+n.col*(NW+GX),y:P+n.row*RY}])),st=id=>S.run?.steps[id]?.status||'idle',svg=wires();
+  for(const e of b.edges){const[a,z]=e.split('>'),p=pos[a],q=pos[z],x1=p.x+NW,y1=p.y+HH/2,x2=q.x,y2=q.y+HH/2,m=x2-GX/2,r=Math.min(8,GX/2-1),s=y2>y1?r:-r;
+    const on=st(a)==='done'&&!['idle','skipped'].includes(st(z));
+    wire(svg,y1===y2?`M${x1} ${y1}H${x2}`:`M${x1} ${y1}H${m-r}C${m} ${y1} ${m} ${y1} ${m} ${y1+s}V${y2-s}C${m} ${y2} ${m} ${y2} ${m+r} ${y2}H${x2}`,st(z)==='running'&&st(a)==='done'?'live':on?'on':'')}
+  return el('div',{class:'canvas'+(wide?' wide':''),style:`width:${w}px;height:${h}px`},svg,b.nodes.map(n=>
     el('button',{class:'node '+st(n.id),'data-n':n.id,'aria-pressed':String(S.node===n.id),style:`left:${pos[n.id].x}px;top:${pos[n.id].y}px;--k:var(--${n.kind})`,
-      onclick:()=>{S.node=n.id;refreshFlow()}},el('span',{class:'kind'},KIND[n.kind]),el('span',{class:'state'},STATUS[st(n.id)]),el('b',{},n.label))))}
+      onclick:()=>{S.node=n.id;refreshRun()}},el('span',{class:'kind'},KIND[n.kind]),el('span',{class:'state'},STATUS[st(n.id)]),el('b',{},n.label))))}
+const src=f=>`/api/ws/${S.ws}/files/${f}`;
+const shot=f=>f.endsWith('.mp4')?el('video',{class:'shot',controls:true,playsinline:true,preload:'metadata',src:src(f)}):f.endsWith('.wav')?el('audio',{controls:true,preload:'none',src:src(f)}):el('img',{class:'shot',alt:'Created picture',src:src(f)});
 const img=svg=>el('img',{class:'proof',alt:'Layout preview of the engraving text',src:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)});
-function detail(f){
+function detail(b){
   if(S.run?.status==='waiting'&&(!S.node||S.run.steps[S.node]?.status==='waiting'))return approval(S.run);
-  const n=f.nodes.find(x=>x.id===S.node);
-  if(!n)return[el('h3',{},'What happens in each step'),el('p',{class:'muted',style:'margin:6px 0 0'},'Press Run flow to watch it work, or select a step to read about it.')];
+  const n=b.nodes.find(x=>x.id===S.node);
+  if(!n)return[el('h3',{},'What happens in each step'),el('p',{class:'muted',style:'margin:6px 0 0'},'Press Run bot to watch it work, or select a step to read about it.')];
   const s=S.run?.steps[n.id],o=s?.output;
   return[el('h3',{},n.label),el('p',{class:'muted',style:'margin:4px 0 0'},n.text),
     s&&s.status!=='idle'?el('dl',{},el('dt',{},'Status'),el('dd',{},STATUS[s.status]),
-      Object.entries(o||{}).filter(([k,v])=>!['svg','fields'].includes(k)&&!(Array.isArray(v)&&!v.length)).flatMap(([k,v])=>[el('dt',{},k[0].toUpperCase()+k.slice(1)),el('dd',{},Array.isArray(v)?v.join('\n'):String(v))])):null,
-    o?.svg?img(o.svg):null]}
+      Object.entries(o||{}).filter(([k,v])=>!['svg','fields','file','copy','link','upload','redo','board'].includes(k)&&!(Array.isArray(v)&&!v.length)).flatMap(([k,v])=>[el('dt',{},k[0].toUpperCase()+k.slice(1)),el('dd',{},Array.isArray(v)?v.join('\n'):String(v))])):null,
+    o?.svg?img(o.svg):null,o?.file?shot(o.file):null,
+    ['blocked','failed'].includes(S.run?.status)&&['blocked','failed','running'].includes(s?.status)?el('div',{class:'row'},el('button',{class:'btn go',onclick:safe(async()=>{await W(`runs/${S.run.id}/retry`,{});await openRun(S.run.id)})},'Try this step again'),
+      Object.entries(S.run.retry_settable||{}).flatMap(([k,vals])=>vals.filter(v=>v!==S.run.ctx[k]).map(v=>el('button',{class:'btn',onclick:safe(async()=>{await W(`runs/${S.run.id}/retry`,{set:{[k]:v}});await openRun(S.run.id)})},`Try again with ${k.replace('_',' ')}: ${v}`)))):null,
+    S.run?.ctx.child?el('div',{class:'row'},el('button',{class:'btn go',onclick:safe(()=>openRun(S.run.ctx.child))},'Watch that bot')):null].filter(Boolean)}
+const botName=id=>bot(id)?.name||id;
 function runsList(){return[el('h3',{},'Recent runs'),S.data.runs.length?el('ul',{class:'runs'},S.data.runs.slice(0,9).map(r=>
-  el('li',{},el('button',{'aria-pressed':String(S.run?.id===r.id),onclick:safe(()=>openRun(r.id))},el('span',{},r.title),el('span',{class:'st '+r.status},STATUS[r.status]))))):el('p',{class:'muted'},'Nothing has run yet.')]}
-function refreshFlow(){const f=S.data.flows[S.flow],w=$('#canvas');if(!w)return;const x=w.scrollLeft,a=document.activeElement?.dataset?.n;
-  w.replaceChildren(canvas(f));w.scrollLeft=x;if(a)w.querySelector(`[data-n="${a}"]`)?.focus();
-  $('#detail').replaceChildren(...detail(f).filter(Boolean));$('#runs').replaceChildren(...runsList())}
-async function openRun(id){S.run=await api('runs/'+id);S.flow=S.run.flow;S.node=null;S.tab='flows';await load();draw();follow(id)}
+  el('li',{},el('button',{'aria-pressed':String(S.run?.id===r.id),onclick:safe(()=>openRun(r.id))},el('span',{},botName(r.bot)+': '+r.title,el('span',{class:'when'},'#'+r.id+', started '+when(r.created))),el('span',{class:'st '+r.status},STATUS[r.status]))))):el('p',{class:'muted'},'Nothing has run yet.')]}
+function refreshRun(){const b=bot(),w=$('#canvas');if(!w)return;const x=w.scrollLeft,a=document.activeElement?.dataset?.n;
+  w.replaceChildren(canvas(b));w.scrollLeft=x;if(a)w.querySelector(`[data-n="${a}"]`)?.focus();
+  $('#detail').replaceChildren(...detail(b));$('#runs').replaceChildren(...runsList())}
+async function openRun(id){S.run=await W('runs/'+id);S.bot=S.run.bot;S.node=null;S.tab='bots';S.form=null;await load();draw();follow(S.ws,id)}
 const following=new Set();
-async function follow(id){if(following.has(id))return;following.add(id);
-  try{while(S.run?.id===id&&S.run.status==='running'){await new Promise(r=>setTimeout(r,250));const r=await api('runs/'+id);if(S.run?.id!==id)return;
+async function follow(ws,id){const key=ws+id,mine=()=>S.ws===ws&&S.run?.id===id;if(following.has(key))return;following.add(key);
+  try{while(mine()&&S.run.status==='running'){await new Promise(r=>setTimeout(r,250));const r=await api(`ws/${ws}/runs/${id}`);if(!mine())return;
       S.run=r;const cur=Object.entries(r.steps).findLast(([,s])=>!['idle','skipped'].includes(s.status));S.node=r.status==='waiting'?null:cur?.[0];
-      if(r.status!=='running'){await load();drawNav()}if(S.tab==='flows')refreshFlow()}}
-  catch(e){toast(e.message,true)}finally{following.delete(id)}}
+      if(r.status!=='running'){await load();drawNav()}if(S.tab==='bots'&&!S.form)refreshRun()}}
+  catch(e){toast(e.message,true)}finally{following.delete(key)}}
+function botForm(b){return el('form',{class:'panel card',onsubmit:safe(async e=>{e.preventDefault();
+    const r=await W('bots',{...Object.fromEntries(new FormData(e.target)),id:b.id||''});await go('bots',{bot:r.id,run:null,node:null});toast('Saved')})},
+  el('h2',{},b.id?'Edit bot':'New bot'),el('p',{class:'muted',style:'margin:4px 0 0'},`It works only in "${space().name}". It can use the AI and the outbox, and it always asks for your approval.`),
+  el('label',{},'Name',el('input',{name:'name',required:true,minlength:2,maxlength:60,value:b.name||''})),
+  el('label',{},'Its job in one sentence. The manager reads this to choose a bot.',el('input',{name:'job',required:true,minlength:5,maxlength:300,value:b.job||''})),
+  el('label',{},'Instructions: how should it do the job?',el('textarea',{name:'instructions',required:true,minlength:5,maxlength:4000,rows:5,value:b.instructions||''})),
+  el('label',{},'Background information it may use',el('textarea',{name:'knowledge',maxlength:20000,rows:6,value:b.knowledge||''})),
+  el('div',{class:'row'},el('button',{class:'btn go'},'Save bot'),el('button',{class:'btn',type:'button',onclick:()=>{S.form=null;draw()}},'Cancel')))}
+function newWorkspace(){return[el('form',{class:'panel card',onsubmit:safe(async e=>{e.preventDefault();const r=await api('workspaces',Object.fromEntries(new FormData(e.target)));await go('map',{ws:r.id,bot:'manager',run:null})})},
+  el('h2',{},'New workspace'),el('p',{class:'muted',style:'margin:4px 0 0'},'One workspace per business or project. Bots in it cannot see the data of any other workspace.'),
+  el('label',{},'Name',el('input',{name:'name',required:true,minlength:2,maxlength:60})),el('label',{},'What is it for?',el('input',{name:'description',maxlength:300})),
+  el('div',{class:'row'},el('button',{class:'btn go'},'Create workspace'),el('button',{class:'btn',type:'button',onclick:()=>go('map')},'Cancel')))]}
 
-function approval(run){const[id,s]=Object.entries(run.steps).find(([,s])=>s.status==='waiting'),o=s.output,f=S.data.flows[run.flow],n=f.nodes.find(x=>x.id===id);
+// ---- approvals, outbox, products ----
+function approval(run){const[id,s]=Object.entries(run.steps).find(([,s])=>s.status==='waiting'),o=s.output,n=bot(run.bot).nodes.find(x=>x.id===id);
   const form=el('form',{class:'card',onsubmit:e=>{e.preventDefault();send(true)}},
-    el('h3',{},n.label+': '+run.title),o.context?el('p',{class:'quote'},o.context):null,
+    el('h3',{},n.label),el('p',{class:'muted',style:'margin:2px 0 0'},botName(run.bot)+': '+run.title),o.context&&o.context!==run.title?el('p',{class:'quote'},o.context):null,
     o.warnings?.length?el('div',{class:'warn'},o.warnings.map(w=>el('div',{},w))):null,o.svg?img(o.svg):null,
-    o.fields.map(x=>el('label',{},x.label,x.long?el('textarea',{name:x.key,required:true,rows:Math.min(7,Math.ceil(x.value.length/90)+1),value:x.value}):el('input',{name:x.key,required:true,value:x.value}))),
-    el('div',{class:'row'},el('button',{class:'btn go'},'Approve'),el('button',{class:'btn',type:'button',onclick:()=>send(false)},'Reject')));
-  const send=safe(async ok=>{await api(`runs/${run.id}/decision`,{approve:ok,edits:Object.fromEntries(new FormData(form))});
-    if(S.tab==='flows')await openRun(run.id);else{toast(ok?'Approved':'Rejected');await new Promise(r=>setTimeout(r,300));await load();draw()}});
+    o.copy?el('div',{class:'row'},el('a',{class:'btn',href:o.link[1],target:'_blank',rel:'noopener'},o.link[0]),o.copy.map(([l,t])=>el('button',{class:'btn',type:'button',onclick:safe(async()=>{await navigator.clipboard.writeText(t);toast('Copied')})},l))):null,
+    o.upload?el('label',{},'Your clip (MP4)',el('input',{type:'file',accept:'video/mp4',onchange:safe(async e=>{const f=e.target.files[0];if(!f)return;toast('Adding the clip…');await upload(`runs/${run.id}/clip`,f);if(S.tab==='bots')await openRun(run.id);else{await load();draw()}toast('Clip added. Now press Approve.')})})):null,
+    o.file?shot(o.file):null,o.board?board(run,o.board):null,
+    o.fields.map(x=>el('label',{},x.label,x.options?el('select',{name:x.key},x.options.map(v=>el('option',{value:v,selected:v===x.value},v))):
+      x.long?el('textarea',{name:x.key,required:!x.optional,rows:Math.min(9,x.value.split('\n').reduce((a,l)=>a+Math.max(1,Math.ceil(l.length/90)),0)+1),value:x.value}):el('input',{name:x.key,required:!x.optional,value:x.value}))),
+    el('div',{class:'row'},el('button',{class:'btn go'},'Approve'),el('button',{class:'btn',type:'button',onclick:()=>send(false)},'Reject'),o.redo?el('button',{class:'btn',type:'button',onclick:()=>send(false,true)},o.redo.label):null));
+  const send=safe(async(ok,redo)=>{await W(`runs/${run.id}/decision`,{approve:ok,redo:!!redo,edits:Object.fromEntries(new FormData(form))});
+    if(S.tab==='bots')await openRun(run.id);else{toast(redo?'Working on a new one':ok?'Approved':'Rejected');await new Promise(r=>setTimeout(r,300));await load();draw()}});
   return[form]}
-const page=(h,p,...btn)=>el('div',{class:'head'},el('div',{},el('h2',{},h),el('p',{class:'muted'},p)),...btn);
+// A board shows one card per item (a scene picture, a voice line, a clip), each with its own buttons.
+const KIND_LABEL={picture:'Picture',voice:'Voice',clip:'Clip'};
+function board(run,items){return el('div',{class:'board'},items.map(it=>boardItem(run,it)))}
+function boardItem(run,it){const busy=run.busy?.[it.id],off=!!busy,has=a=>it.actions?.includes(a);
+  const doIt=(action,payload)=>safe(async()=>{await W(`runs/${run.id}/items/${it.id}/${action}`,{payload});toast('Working on '+it.id+'…');await settleRun(run.id)});
+  const prompt=el('textarea',{rows:5,value:it.prompt||''}),line=el('textarea',{rows:2,value:it.text||''}),motion=el('textarea',{rows:3,value:it.motion||''});
+  const inp=el('input',{type:'number',min:0,max:7,step:0.1,value:it.clip_in??0.5,style:'width:90px;display:inline-block;margin:0 6px',onkeydown:e=>{if(e.key==='Enter')e.preventDefault()}}),mute=el('input',{type:'checkbox',checked:!!it.mute});
+  return el('div',{class:'item'+(it.approved?' ok':'')},el('b',{},`${it.id} · ${it.role}`),' ',it.approved?el('span',{class:'tag good'},'Approved'):null,busy?el('span',{class:'tag'},'Working…'):null,
+    it.note?el('div',{class:'muted',style:'font-size:13px'},it.note):null,
+    it.kind==='clip'&&it.file||it.kind==='picture'&&it.file||it.kind==='voice'&&it.file?shot(it.file):null,
+    it.kind==='voice'&&it.audio?shot(it.audio):null,
+    (it.badges||[]).map(([lv,t])=>el('span',{class:'badge '+lv},t)),it.problem?el('span',{class:'badge bad'},it.problem):null,
+    it.kind==='voice'?el('div',{class:'muted',style:'font-size:13px;margin-top:6px'},`Scene ${it.seconds}s · voice ${it.vo_seconds??'?'}s`):null,
+    it.kind==='picture'&&has('regenerate')?el('label',{style:'margin-top:8px'},'Picture prompt (English)',prompt):null,
+    it.kind==='voice'&&has('line')?el('label',{style:'margin-top:8px'},'Voiceover (German)',line):null,
+    it.kind==='clip'&&has('regenerate')?el('label',{style:'margin-top:8px'},'Motion (English)',motion):null,
+    it.kind==='clip'&&has('clip_set')?el('div',{class:'row'},el('label',{class:'inline'},'Starts at',inp,'s'),el('label',{class:'inline'},mute,'Mute room sound'),
+      el('button',{class:'btn',type:'button',disabled:off,onclick:()=>doIt('clip_set',{clip_in:+inp.value,mute:mute.checked})()},'Save')):null,
+    el('div',{class:'row'},
+      has('approve')?el('button',{class:'btn'+(it.approved?'':' go'),type:'button',disabled:off,onclick:()=>doIt('approve',{approved:!it.approved,what:it.kind})()},it.approved?'Undo approval':'Approve'):null,
+      has('regenerate')?el('button',{class:'btn',type:'button',disabled:off,onclick:()=>doIt('regenerate',it.kind==='clip'?{what:'clip',motion:motion.value}:{prompt:prompt.value})()},'Make again'):null,
+      has('line')?el('button',{class:'btn',type:'button',disabled:off,onclick:()=>doIt('line',{text:line.value})()},'Speak again'):null))}
+async function settleRun(id){for(let i=0;i<600;i++){const r=await W('runs/'+id);if(r.status!=='running'&&!Object.keys(r.busy).length)break;await new Promise(x=>setTimeout(x,700))}
+  if(S.tab==='bots')await openRun(id);else{await load();draw()}}
 function approvalsView(){const w=S.data.waiting;return[page('Approvals','Nothing reaches the outbox until you approve it.'),
   w.length?el('div',{class:'stack'},w.map(r=>el('section',{class:'panel'},approval(r)))):el('p',{class:'panel muted'},'Nothing is waiting for you.')]}
+async function upload(path,file){const r=await fetch(`/api/ws/${S.ws}/${path}`,{method:'POST',headers:{'X-App':'1','Content-Type':'application/octet-stream'},body:file}),j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.detail||'The file could not be added.');return j}
+const INFO=[['name','Business name. It appears at the end of each video.'],['question','Short question for the end of each video'],['language','Language of the videos'],['offer','What do you sell, and what makes it special?','long'],
+ ['audience','Who is it for?','long'],['feeling','How should the videos feel?','long'],['stories','Which stories or themes do you want? Real moments you know work best.','long'],['avoid','What should never appear?','long']];
+function businessView(){const p=S.data.profile,form=el('form',{class:'panel',onsubmit:safe(async e=>{e.preventDefault();await W('profile',Object.fromEntries(new FormData(e.target)));await load();draw();toast('Saved')})},
+    el('div',{class:'grid',style:'margin-top:0'},INFO.map(([k,l,t])=>el('label',{class:t&&'full'},l,t?el('textarea',{name:k,value:p[k]||'',maxlength:k==='stories'?4000:2000}):el('input',{name:k,value:p[k]||'',maxlength:k==='language'?40:80})))),
+    el('div',{class:'row'},el('button',{class:'btn go'},'Save')));
+  const refresh=async m=>{const d=Object.fromEntries(new FormData(form));await load();Object.assign(S.data.profile,d);draw();toast(m)};
+  return[page('Business','The bots in this workspace read this before they create anything.'),el('div',{class:'stack'},form,
+    el('section',{class:'panel'},el('h3',{},'Product photos'),el('p',{class:'muted',style:'margin:4px 0 0'},'Switch on up to three photos of ONE strap. The AI copies that strap. If you mix different straps, it mixes them up too. Best: front, inside with an engraving, and buckle.'),
+      el('div',{class:'photos'},S.data.photos.map(n=>el('figure',{},el('img',{src:src('photos/'+n),alt:'Product photo'}),el('label',{style:'font-weight:400'},el('input',{type:'checkbox',checked:n.startsWith('main-'),style:'display:inline;width:auto;min-height:0;margin:0 6px 0 0',onchange:safe(async()=>{await W(`photos/${n}/switch`,{});await refresh('Saved')})}),'Use in videos'),el('button',{class:'link',type:'button',onclick:safe(async()=>{await W(`photos/${n}/remove`,{});await refresh('Photo removed')})},'Remove')))),
+      el('label',{style:'margin-top:12px'},'Add photos',el('input',{type:'file',accept:'image/jpeg,image/png,image/webp',multiple:true,onchange:safe(async e=>{for(const f of e.target.files)await upload('photos',f);await refresh('Photos added')})}))))]}
 function outboxView(){const o=S.data.outbox;return[page('Outbox','Approved items. This version does not post or send anything: copy the text and use it yourself.'),
-  o.length?el('div',{class:'stack'},o.map(x=>el('section',{class:'panel out'+(x.done?' done':'')},el('div',{class:'muted'},x.channel),el('h3',{},x.title),el('pre',{},x.body),
-    el('div',{class:'row',style:'display:flex;gap:10px;margin-top:14px'},
-      el('button',{class:'btn',onclick:safe(async()=>{await navigator.clipboard.writeText(x.body);toast('Copied')})},'Copy text'),
-      el('button',{class:'btn',onclick:safe(async()=>{await api('outbox/'+x.id,{done:!x.done});await load();draw()})},x.done?'Mark as open':'Mark as done'))))):el('p',{class:'panel muted'},'Approve something and it appears here.')]}
+  o.length?el('div',{class:'stack'},o.map(x=>el('section',{class:'panel out'+(x.done?' done':'')},el('div',{class:'muted'},`${x.channel}, from ${botName(x.bot)}`),el('h3',{},x.title),el('pre',{},x.body),x.file?shot(x.file):null,
+    el('div',{class:'row'},el('button',{class:'btn',onclick:safe(async()=>{await navigator.clipboard.writeText(x.body);toast('Copied')})},'Copy text'),x.file?el('a',{class:'btn',href:src(x.file),download:x.file},'Download video'):null,
+      el('button',{class:'btn',onclick:safe(async()=>{await W('outbox/'+x.id,{done:!x.done});await load();draw()})},x.done?'Mark as open':'Mark as done'))))):el('p',{class:'panel muted'},'Approve something and it appears here.')]}
+// ---- history: everything made, your feedback, and what the bots learned from it ----
+const MADE={picture:'Picture',clip:'AI video clip',video:'Final video with text'},AREA={story:'Story and words',picture:'Picture',video:'Video and sound'};
+function historyView(){const h=S.hist||{media:[],lessons:[]};
+  const styles=(space().styles||[]).filter(s=>s.active),roleSel=el('select',{name:'role',style:'width:auto'});
+  const fillRoles=name=>roleSel.replaceChildren(el('option',{value:''},'Every scene'),...((styles.find(s=>s.name===name)?.roles)||[]).filter(r=>r!=='moment').map(r=>el('option',{value:r},'Only '+r)));
+  const styleSel=styles.length?el('select',{name:'style',style:'width:auto',onchange:e=>fillRoles(e.target.value)},styles.map(s=>el('option',{value:s.name},s.title))):null;
+  if(styles.length)fillRoles(styles[0].name);
+  const add=el('form',{class:'row',onsubmit:safe(async e=>{e.preventDefault();await W('lessons',Object.fromEntries(new FormData(e.target)));await load();draw();toast('Lesson added')})},
+    styleSel,styles.length?roleSel:null,
+    el('select',{name:'area',style:'width:auto'},Object.entries(AREA).map(([k,l])=>el('option',{value:k},l))),
+    el('input',{name:'text',required:true,minlength:3,maxlength:400,placeholder:'For example: Always show a face, not only a hand',style:'flex:1 1 300px;width:auto'}),
+    el('button',{class:'btn go'},'Add lesson'));
+  return[page('History','Every picture and video the bots made, newest first. Say what you like and what is wrong: the bot turns your words into a lesson and follows it in every next video.'),
+    el('section',{class:'panel',style:'margin-bottom:16px'},el('h3',{},'What the bots have learned ('+h.lessons.length+')'),
+      el('p',{class:'muted',style:'margin:4px 0 0'},'Every new idea, picture and video follows these lessons. Remove one when it no longer fits.'),
+      h.lessons.length?el('ul',{class:'lessons'},h.lessons.map(x=>el('li',{},el('span',{},el('span',{class:'tag'},x.style||'single_take'),x.role?el('span',{class:'tag'},x.role):null,el('span',{class:'tag'},AREA[x.area]),x.text,el('span',{class:'when'},(x.source==='you'?'Written by you':'From your feedback')+', '+when(x.created))),
+        el('button',{class:'link',onclick:safe(async()=>{await W(`lessons/${x.id}/remove`,{});await load();draw();toast('Lesson removed')})},'Remove')))):el('p',{class:'muted'},'Nothing learned yet. Give feedback on a picture or video below.'),add),
+    h.media.length?el('div',{class:'gallery'},h.media.map(madeCard)):el('p',{class:'panel muted'},'Nothing made yet.')]}
+function madeCard(m){let rating=m.rating;
+  const note=el('textarea',{rows:3,maxlength:1000,value:m.note,placeholder:'What should be different next time? For example: no train noise, show his face'});
+  const pick=(v,l)=>el('button',{class:'btn',type:'button','aria-pressed':String(rating===v),onclick:e=>{rating=rating===v?0:v;e.target.parentNode.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b===e.target&&rating===v)))}},l);
+  const save=safe(async()=>{toast('Saving…');const r=await W(`media/${m.file}/feedback`,{rating,note:note.value});await load();draw();toast(r.lesson?'Saved. Learned: '+r.lesson.text:'Saved')});
+  return el('section',{class:'panel'},el('div',{},el('span',{class:'tag'},MADE[m.kind]||m.kind),m.style?el('span',{class:'tag'},m.style+(m.scene_role?' / '+m.scene_role:'')):null,m.rating>0?el('span',{class:'tag good'},'Good'):m.rating<0?el('span',{class:'tag bad'},'Not good'):null),
+    el('h3',{style:'margin-top:6px'},(m.title||'Run')+' #'+m.run_id),el('div',{class:'when'},when(m.created)+(m.cost?', '+money(m.cost):'')),
+    shot(m.file),m.prompt?el('details',{},el('summary',{},'Prompt that made it'),el('pre',{},m.prompt)):null,
+    el('div',{class:'rate'},pick(1,'Good'),pick(-1,'Not good')),el('label',{style:'margin-top:8px'},'Your feedback',note),
+    el('div',{class:'row',style:'margin-top:8px'},el('button',{class:'btn go',type:'button',onclick:save},'Save feedback')))}
 const FIELDS=[['name','Name'],['sku','Product code'],['keywords','Words customers use, separated by commas'],['material','Material'],['description','Description','long'],
  ['price','Price (€)','num'],['min_price','Lowest price (€), private','num'],['cost','Your cost (€), private','num'],['stock','Stock','int'],
  ['max_chars','Max characters per line','int'],['max_lines','Max lines','int'],['production_days','Engraving days','int'],['shipping_days','Shipping days, e.g. 2-4'],
@@ -182,11 +367,101 @@ function productsView(){if(S.edit)return[productForm(S.edit)];
     p.safety_docs?null:el('p',{class:'st blocked'},'Safety documents missing')),el('button',{class:'btn',onclick:()=>{S.edit=p;draw()}},'Edit'))))]}
 function productForm(p){return el('form',{class:'panel',onsubmit:safe(async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));
     if(!p.sku&&S.data.products.some(x=>x.sku===d.sku))throw Error('This product code is already used.');
-    await api('products',p.sku?{...d,sku:p.sku}:d);S.edit=null;await load();draw();toast('Saved')})},
+    await W('products',p.sku?{...d,sku:p.sku}:d);S.edit=null;await load();draw();toast('Saved')})},
   el('h2',{},p.name||'New product'),el('div',{class:'grid'},FIELDS.map(([k,l,t])=>el('label',{class:t==='long'&&'full'},l,
     t==='long'?el('textarea',{name:k,value:p[k]??''}):el('input',{name:k,value:p[k]??'',type:t==='num'||t==='int'?'number':'text',min:t?0:null,step:t==='num'?'0.01':null,
       required:['name','sku','price','max_chars','max_lines','stock','min_price','cost','production_days'].includes(k),readonly:k==='sku'&&p.sku})))),
   el('div',{style:'display:flex;gap:10px;margin-top:18px'},el('button',{class:'btn go'},'Save product'),el('button',{class:'btn',type:'button',onclick:()=>{S.edit=null;draw()}},'Cancel')))}
+
+// ---- catalog: the real straps and the cast library ----
+const PFIELDS=[['id','Id (a-z, 0-9, _)'],['name','Name'],['fit','Width or fit, e.g. 20 mm or Apple Watch 44 mm'],['colour','Colour'],['leather','Leather'],['buckle','Buckle'],['stitching','Stitching'],['inner_side','Inner side (where the engraving goes)'],['engraving_max_chars','Max characters per line','int'],['engraving_lines','Max lines','int']];
+function catalogView(){const c=S.cat;if(!c)return[page('Catalog','Loading…')];if(S.edit)return[catalogForm(S.edit)];
+  return[page('Catalog','Your real straps and the people who appear in the videos. Every scene uses these photos as references.',el('button',{class:'btn go',onclick:()=>{S.edit={engraving_max_chars:28,engraving_lines:2};draw()}},'Add strap')),
+    el('div',{class:'stack'},c.products.map(productCard),
+      el('section',{class:'panel'},el('h3',{},'Cast library'),el('p',{class:'muted',style:'margin:4px 0 0'},'One front portrait and one half-body shot per person, made once and approved by you. '+(c.live?`Each AI picture costs about ${money(c.image_price)}.`:'Dry run: the pictures are free placeholders.')+' Only approved casts are used.'),
+        el('div',{class:'cast'},c.casts.map(castCard)),castForm()))]}
+function productCard(p){const ups=el('select',{style:'width:auto'},S.cat.photo_kinds.map(k=>el('option',{},k)));
+  return el('section',{class:'panel'},el('div',{class:'head',style:'margin:0'},el('div',{},el('h3',{},p.name+(p.example?' (example)':'')),el('p',{class:'muted'},`${p.id} · ${p.fit} · ${p.colour} · ${p.fits_most_watches?'fits almost any watch':p.apple_watch?'passend für Apple Watch':'only this fit'}`)),
+      el('div',{class:'row',style:'margin:0'},el('button',{class:'btn',onclick:()=>{S.edit=p;draw()}},'Edit'),el('button',{class:'btn',onclick:safe(async()=>{if(!confirm('Remove '+p.name+'?'))return;await W(`catalog/products/${p.id}/remove`,{});await refreshCat('Removed')})},'Remove'))),
+    p.problems.length?el('div',{class:'warn'},p.problems.join(' ')):null,p.photo_count<2?el('div',{class:'warn'},'Add 2-4 real photos: outer side, inner side, buckle close-up. Until then this strap is not used for videos.'):null,
+    el('div',{class:'photos'},p.photos.map((ph,i)=>el('figure',{},el('img',{src:src(`catalog/${p.id}/${ph.file}`),alt:ph.kind}),el('span',{class:'tag'},(i?'':'best · ')+ph.kind),
+      i?el('button',{class:'link',onclick:safe(async()=>{await W(`catalog/products/${p.id}/photos/${ph.file}/first`,{});await refreshCat('Saved')})},'Make best'):null,' ',
+      el('button',{class:'link',onclick:safe(async()=>{await W(`catalog/products/${p.id}/photos/${ph.file}/remove`,{});await refreshCat('Removed')})},'Remove')))),
+    p.photos.length<4?el('div',{class:'row'},el('span',{},'Add photo:'),ups,el('input',{type:'file',accept:'image/jpeg,image/png,image/webp',style:'width:auto',onchange:safe(async e=>{const f=e.target.files[0];if(!f)return;await upload(`catalog/products/${p.id}/photos?kind=${ups.value}`,f);await refreshCat('Photo added')})})):null)}
+function catalogForm(p){return el('form',{class:'panel',onsubmit:safe(async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));
+    for(const k of ['engraving_max_chars','engraving_lines'])d[k]=+d[k];d.fits_most_watches=!!d.fits_most_watches;d.apple_watch=!!d.apple_watch;
+    if(!p.id&&S.cat.products.some(x=>x.id===d.id))throw Error('This id is already used.');await W('catalog/products',d);S.edit=null;await refreshCat('Saved')})},
+  el('h2',{},p.name||'New strap'),el('div',{class:'grid'},PFIELDS.map(([k,l,t])=>el('label',{},l,el('input',{name:k,value:p[k]??'',type:t?'number':'text',required:true,readonly:k==='id'&&!!p.id})))),
+  el('div',{class:'row'},el('label',{class:'inline'},el('input',{type:'checkbox',name:'fits_most_watches',checked:!!p.fits_most_watches}),'Fits almost any watch with this lug width (allows "für fast jede Uhr")'),
+    el('label',{class:'inline'},el('input',{type:'checkbox',name:'apple_watch',checked:!!p.apple_watch}),'Apple Watch strap (said only as "passend für Apple Watch")')),
+  el('div',{class:'row'},el('button',{class:'btn go'},'Save strap'),el('button',{class:'btn',type:'button',onclick:()=>{S.edit=null;draw()}},'Cancel')))}
+async function refreshCat(m){S.cat=await W('catalog');await load();draw();if(m)toast(m)}
+function castCard(c){const kinds=S.cat.cast_kinds;
+  const pic=(p,shot)=>{const f=p[shot],ok=p[shot+'_ok'],base=`casts/${c.id}/${p.key}/${shot}`;
+    return el('figure',{},f?el('img',{src:src(f),alt:`${p.key} ${shot}`}):el('div',{class:'empty'},shot==='front'?'Front portrait':'Half-body shot'),
+      f?el('label',{class:'inline'},el('input',{type:'checkbox',checked:ok,onchange:safe(async e=>{await W(base+'/approve',{done:e.target.checked});await refreshCat()})}),'Approved'):null,
+      el('button',{class:'link',onclick:safe(async e=>{e.target.disabled=true;toast('Making the picture…');await W(base+'/generate',{});await refreshCat('Done. Check it and approve it.')})},f?'Make again':'Make with AI'),' ',
+      el('label',{class:'link',style:'display:inline;font-weight:400'},'Upload',el('input',{type:'file',accept:'image/jpeg,image/png,image/webp',hidden:true,onchange:safe(async e=>{await upload(base+'/upload',e.target.files[0]);await refreshCat('Photo added')})})))};
+  return el('div',{class:'panel'},el('h3',{},c.label),el('p',{class:'muted',style:'margin:2px 0 0'},`${c.id} · ${kinds[c.kind]?.label||c.kind} · `,c.status==='approved'?el('span',{class:'st done'},'Approved'):el('span',{class:'st waiting'},'Draft')),
+    c.people.map(p=>el('div',{style:'margin-top:12px'},el('b',{},kinds[c.kind]?.people[p.key]||p.key),el('p',{class:'muted',style:'margin:2px 0 6px;font-size:14px'},p.description),el('div',{class:'pic'},pic(p,'front'),pic(p,'half')))),
+    el('div',{class:'row'},c.status==='approved'?el('button',{class:'btn',onclick:safe(async()=>{await W(`casts/${c.id}/approve`,{done:false});await refreshCat('Back to draft')})},'Back to draft'):
+      el('button',{class:'btn go',disabled:!c.ready,onclick:safe(async()=>{await W(`casts/${c.id}/approve`,{done:true});await refreshCat('Cast approved')})},'Approve cast'),
+      el('button',{class:'btn',onclick:safe(async()=>{if(!confirm('Remove cast '+c.id+'?'))return;await W(`casts/${c.id}/remove`,{});await refreshCat('Removed')})},'Remove')))}
+function castForm(){const kinds=S.cat.cast_kinds;return el('form',{class:'card',style:'margin-top:16px',onsubmit:safe(async e=>{e.preventDefault();await W('casts',Object.fromEntries(new FormData(e.target)));e.target.reset();await refreshCat('Cast saved. Now make the pictures.')})},
+  el('h3',{},'New cast or change a description'),el('div',{class:'grid'},el('label',{},'Id, e.g. cast_couple_30s_01',el('input',{name:'id',required:true,pattern:'[a-z0-9_]{2,40}'})),el('label',{},'Name',el('input',{name:'label',required:true})),
+    el('label',{},'Kind',el('select',{name:'kind'},Object.entries(kinds).map(([k,v])=>el('option',{value:k},v.label))))),
+  el('label',{},'Gift-giver: age, hair, face, clothing (English)',el('input',{name:'giver',required:true,minlength:10,placeholder:'a woman in her early 30s with shoulder-length dark blonde hair and a mustard-yellow knit sweater'})),
+  el('label',{},'Receiver: age, hair, face, clothing (English)',el('input',{name:'receiver',required:true,minlength:10,placeholder:'a man in his early 30s with short brown hair, a trimmed beard and a navy sweatshirt'})),
+  el('div',{class:'row'},el('button',{class:'btn go'},'Save cast')))}
+
+// ---- experiments: budget, what each video tried, how it did ----
+const DIMS=[['angle','Angle'],['hook_type','Hook'],['engraving_tone','Tone'],['occasion','Occasion'],['cast_id','Cast'],['product_id','Product']];
+function experimentsView(){const x=S.exp;if(!x)return[page('Experiments','Loading…')];const left=x.budget-x.spent;
+  const bud=el('input',{type:'number',min:0,step:'0.5',value:x.budget,style:'width:120px'}),mode=el('select',{style:'width:auto'},['lean','full','stills_only'].map(m=>el('option',{selected:m===x.cost_mode},m)));
+  return[page('Experiments','Every story video tries one combination. Enter the TikTok numbers after posting; the next videos lean towards what worked (70%) and keep trying what was used least (30%).'),
+    el('div',{class:'stack'},
+      el('section',{class:'panel'},el('h3',{},'Video budget this month'+(x.dry_run?' (dry run: nothing is paid)':'')),
+        dl({'Budget':money(x.budget),'Spent':money(x.spent),'Left':money(left),'Schedule costs about':money(x.projected_month)+' a month','Expected by month end':money(x.projected_rest)}),
+        x.projected_rest>x.budget?el('div',{class:'warn'},'At this schedule the budget runs out before the month ends. A run then stops before the next paid step and offers a cheaper mode.'):null,
+        el('div',{class:'row'},el('label',{class:'inline'},'Monthly budget ($)',bud),el('label',{class:'inline'},'Cost mode for scheduled videos',mode),
+          el('button',{class:'btn go',onclick:safe(async()=>{await W('video-settings',{budget:+bud.value,cost_mode:mode.value});S.exp=await W('experiments');draw();toast('Saved')})},'Save')),
+        el('p',{class:'muted'},'How often a new idea starts on its own is set per style on the Map (Story video: every … days).'),
+        x.ledger.by_kind.length?table([['Style'],['Call type'],['Calls','n'],['Cost','n']],x.ledger.by_kind.map(r=>[r.style,r.kind||'other',r.calls,money(r.cost)])):null),
+      x.styles.filter(s=>s.status==='active'&&x.styles_data[s.name]).map(s=>styleSection(s,x.styles_data[s.name])),
+      el('section',{class:'panel'},el('h3',{},'Styles'),table([['Style'],['Status'],['What it is']],x.styles.map(s=>[s.title||s.name,s.status==='stub'?'Idea only (not built)':'Active',s.description]))))]}
+function styleSection(s,d){const dims=s.variants&&Object.keys(s.variants).length;
+  return el('section',{class:'panel'},el('h3',{},s.title||s.name),el('p',{class:'muted',style:'margin:4px 0 0'},d.every_days?`A new idea every ${d.every_days} days in ${d.cost_mode} mode, about ${money(d.estimate)} each: ${money(d.per_month)} a month.`:'No automatic schedule.'),
+    d.videos.length?el('div',{class:'scroll'},el('table',{},el('thead',{},el('tr',{},['Run','Title',...(dims?DIMS.map(x=>x[1]):[]),'Mode','Score','TikTok numbers'].map(h=>el('th',{},h)))),
+      el('tbody',{},d.videos.map(v=>el('tr',{},el('td',{},el('button',{class:'link',onclick:safe(()=>openRun(v.run_id))},'#'+v.run_id)),el('td',{},v.title||'-'),...(dims?DIMS.map(([k])=>el('td',{},v[k]||'-')):[]),
+        el('td',{},v.cost_mode||'-'),el('td',{class:'n'},v.score==null?'-':String(v.score)),el('td',{},statsForm(v))))))):el('p',{class:'muted'},'No videos yet.'),
+    dims&&d.videos.some(v=>v.score!=null)?el('div',{class:'grid'},DIMS.map(([k,l])=>el('div',{},el('b',{},l),table([['Value'],['Videos','n'],['Scored','n'],['Avg score','n']],(d.table[k]||[]).map(r=>[r.value,r.videos,r.scored,r.score??'-']))))):null)}
+function statsForm(v){const f=[['views','Views'],['avg_watch_pct','Watch %'],['likes','Likes'],['comments','Comm.'],['shares','Shares'],['saves','Saves']];
+  const ins=f.map(([k,l])=>el('input',{type:'number',min:0,step:k==='avg_watch_pct'?'0.1':'1',max:k==='avg_watch_pct'?100:null,value:v[k]??'',placeholder:l,title:l,'aria-label':l}));
+  return el('div',{class:'row stats',style:'margin:0;flex-wrap:nowrap'},ins,el('button',{class:'btn',onclick:safe(async()=>{const d=Object.fromEntries(f.map(([k],i)=>[k,+ins[i].value]));
+    if(ins.some(i=>i.value===''))throw Error('Fill in all six numbers.');await W(`experiments/${v.run_id}/stats`,d);S.exp=await W('experiments');draw();toast('Saved')})},'Save'))}
+
+// ---- system: where it runs and what it uses ----
+const ago=s=>s<90?s+' seconds':s<5400?Math.round(s/60)+' minutes':s<172800?Math.round(s/3600)+' hours':Math.round(s/86400)+' days';
+const table=(heads,rows)=>el('div',{class:'scroll'},el('table',{},el('thead',{},el('tr',{},heads.map(h=>el('th',{class:h[1]},h[0])))),el('tbody',{},rows.map(r=>el('tr',{},r.map((c,i)=>el('td',{class:heads[i][1]},c)))))));
+const dl=o=>el('dl',{},Object.entries(o).flatMap(([k,v])=>[el('dt',{},k),el('dd',{},String(v))]));
+function systemView(){const h=S.sys.host,all=S.sys.workspaces,bs=all.flatMap(w=>w.bots);
+  const used=bs.reduce((a,b)=>a+b.stats.cost,0),limits=bs.filter(b=>!b.settings.paused).reduce((a,b)=>a+b.settings.budget,0);
+  return[page('System','Where everything runs and what each bot uses, across all workspaces.'),
+   el('div',{class:'stack'},
+    el('section',{class:'panel'},el('h3',{},'Money this month'),dl({'Server':h.hosting_monthly?money(h.hosting_monthly)+' a month (fixed)':'Free',
+      'AI used so far':money(used)+' (estimate)','AI limits of the bots that are on':money(limits),
+      'Most this month can cost':money(h.hosting_monthly+limits),
+      'What happens at a limit':'The bot stops before the next paid step and tells you. Nothing is paid without your approval of the idea.'})),
+    el('section',{class:'panel'},el('h3',{},'Where it runs'),dl({'Computer':h.name+' ('+h.system+')','Address':h.address,'Who can open it':h.private?'Only this computer. No password needed.':'Anyone with the password',
+      'When it works':h.private?'While the Bot Control window is open and this PC is awake':'While this server is running','Running for':ago(h.uptime),'Memory':h.memory_mb+' MB','Free disk space':h.disk_free_gb+' GB','Folder':h.folder,'Python':h.python})),
+    el('section',{class:'panel'},el('h3',{},'AI'),dl({'Writing':h.model||'Prepared samples. No key, so no AI is used.','Pictures':h.live_media?h.image_model+' (Google, paid per use)':'No Google key','Video':h.live_media?h.video_model+' (Google, paid per use)':'No Google key','Cost this month':money(all.flatMap(w=>w.bots).reduce((a,b)=>a+b.stats.cost,0))+' (estimate)'})),
+    el('section',{class:'panel'},el('h3',{},'Bots'),table([['Bot'],['Workspace'],['Status'],['Runs today','n'],['Tokens this month','n'],['Cost this month','n']],all.flatMap(w=>w.bots.map(b=>
+      [b.name,w.name,botState(b),`${b.stats.runs_today} of ${b.settings.daily_runs}`,b.stats.tokens.toLocaleString('en'),`${money(b.stats.cost)} of ${money(b.settings.budget)}`])))),
+    el('section',{class:'panel'},el('h3',{},'Data'),el('p',{class:'muted',style:'margin:4px 0 0'},'Each workspace has its own file in the data folder. Back up that folder.'),
+      table([['Workspace'],['File'],['Size','n']],all.map(w=>[w.name,'data/'+w.file,w.size_kb+' KB']))))]}
+$('#ws').addEventListener('change',e=>{const v=e.target.value;if(v)go(['system','products','catalog','experiments'].includes(S.tab)?'map':S.tab,{ws:v,bot:'manager',run:null,node:null});else{S.tab='newws';draw();e.target.value=S.ws}});
+setInterval(async()=>{if(S.tab!=='map'||document.hidden||$('#main').contains(document.activeElement)&&document.activeElement.matches('input'))return;
+  const before=JSON.stringify(S.data);try{await load()}catch{return}if(S.tab==='map'&&JSON.stringify(S.data)!==before)draw()},2000);
 load().then(draw).catch(e=>toast(e.message,true));
 </script>
 </body>
