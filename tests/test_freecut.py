@@ -6,7 +6,7 @@ import zipfile
 import httpx
 import pytest
 
-from app import bots, editor, finish, freecut, media, render, timeline
+from app import bots, editor, finish, freecut, media, render, timeline, video_api
 from tests.test_app import E, H, client  # noqa: F401
 from tests.test_timeline import CAPTIONS, CARD, base, compose  # noqa: F401
 
@@ -242,5 +242,11 @@ def test_editor_pages_are_locked_down(client, quick, base):  # noqa: F811
     r = client.get(f"/editor/{E}-1")
     assert r.status_code in (200, 409)  # 409: not built on this computer
     assert r.headers["cross-origin-embedder-policy"] == "require-corp" and "connect-src 'self'" in r.headers["content-security-policy"]
+    if r.status_code == 200:
+        assert 'id="loading"' in r.text and "/editor/_app/loading.js" in r.text and "Loading" in client.get("/editor/_app/loading.js").text
+        script = "/editor/_app/" + next(p.relative_to(video_api.APP).as_posix() for p in (video_api.APP / "assets").glob("main-*.js"))
+        small, plain = client.get(script), client.get(script, headers={"Accept-Encoding": "identity"})
+        assert small.headers["content-encoding"] == "gzip" and "content-encoding" not in plain.headers and small.content == plain.content
+        assert "immutable" in small.headers["cache-control"] and small.headers["content-type"].startswith("text/javascript")
     assert client.get(f"/editor/{E}-99").status_code == 404 and client.get("/editor/_app/..%2f..%2fmain.py").status_code == 404
     assert "content-security-policy" not in client.get("/").headers

@@ -1,13 +1,15 @@
 """Finished videos: their versions, downloads, and the browser editor under /editor/ (FreeCut, built by editor/build.py).
 Editing and rendering happen on your computer and cost nothing. Nothing here calls an AI."""
 import asyncio
+import gzip
 import json
 import re
 import secrets
+from functools import lru_cache
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, HTMLResponse, Response
 from pydantic import BaseModel
 
 from . import bots, finish, freecut, kdenlive, render, timeline
@@ -142,11 +144,26 @@ async def _receive(request: Request, path: Path, limit_mb: int) -> None:
 
 
 # ---- the editor page ----
+LOADING = APP.parent / "editor-loading.js"
+SMALLER = {".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".wasm": "application/wasm", ".svg": "image/svg+xml"}
+# Without scripts and before they arrive there is already something to read.
+WAITING = ("""<div id="loading" style="position:fixed;inset:0;z-index:99999;display:grid;place-items:center;background:#111;color:#ddd;font:18px system-ui">
+<p id="loading-text" role="status" style="max-width:32em;padding:0 1em;text-align:center">Loading the editor</p></div>
+<script src="/editor/_app/loading.js"></script>""")
+
+
+@lru_cache(maxsize=400)
+def _small(path: Path, changed: float) -> bytes:
+    return gzip.compress(path.read_bytes(), 6)
+
+
 @router.get("/editor/_app/{name:path}")
-def editor_file(name: str):
-    path = (APP / name).resolve()
-    if not path.is_relative_to(APP.resolve()) or not path.is_file():
+def editor_file(name: str, request: Request):
+    path = LOADING if name == "loading.js" else (APP / name).resolve()
+    if path != LOADING and not path.is_relative_to(APP.resolve()) or not path.is_file():
         raise LookupError("File not found.")
+    if path.suffix in SMALLER and "gzip" in request.headers.get("accept-encoding", ""):
+        return Response(_small(path, path.stat().st_mtime), media_type=SMALLER[path.suffix], headers={"Content-Encoding": "gzip", "Vary": "Accept-Encoding"})
     return FileResponse(path)
 
 
@@ -157,7 +174,8 @@ def finish_page(ident: str):
 
 @router.get("/editor/{ident}")
 def editor_page(ident: str):
-    return _page("index.html", ident)
+    _page("index.html", ident)
+    return HTMLResponse((APP / "index.html").read_text(encoding="utf-8").replace('<div id="root"></div>', f'{WAITING}\n<div id="root"></div>'))
 
 
 def _page(name: str, ident: str) -> FileResponse:
