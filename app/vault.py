@@ -1,11 +1,15 @@
 """Secrets: an environment variable wins. If it is empty and SECRET_MANAGER_PROJECT is set, the value comes from
 Google Secret Manager, read with the service account of the Google Cloud machine this runs on. Nothing is ever
-written to disk or to the log."""
+written to the log.
+
+Keys you type on the Settings page are stored by keys.py, encrypted with seal() below. The master key for that comes from
+KEYS_MASTER_KEY, through secret(), so it is never in the data folder: a copy of the data folder alone cannot be opened."""
 import base64
 import logging
 import os
 
 import httpx
+from cryptography.fernet import Fernet, InvalidToken
 
 log = logging.getLogger("vault")
 METADATA = "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token"
@@ -37,3 +41,33 @@ def secret(name: str) -> str:
     except (httpx.HTTPError, KeyError, ValueError) as err:
         log.warning("Secret %s could not be read from Secret Manager: %s", name, type(err).__name__)
         return ""
+
+
+# ---- encryption of the keys typed in the portal ----
+MASTER = "KEYS_MASTER_KEY"
+
+
+def _box() -> Fernet:
+    master = secret(MASTER).strip()
+    if not master:
+        raise ValueError(f"{MASTER} is not set.")
+    try:
+        return Fernet(master)
+    except ValueError as err:
+        raise ValueError(f"{MASTER} is not a valid master key. It must be 44 characters made by Fernet.") from err
+
+
+def new_master() -> str:
+    return Fernet.generate_key().decode()
+
+
+def seal(value: str) -> str:
+    return _box().encrypt(value.encode()).decode()
+
+
+def unseal(token: str) -> str:
+    """Raises ValueError if the master key is missing or is not the one the value was sealed with."""
+    try:
+        return _box().decrypt(token.encode()).decode()
+    except InvalidToken as err:
+        raise ValueError(f"The stored key was made with another {MASTER}.") from err

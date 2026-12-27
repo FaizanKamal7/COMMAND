@@ -5,7 +5,7 @@ title: Single take
 description: A 2-second opening picture, then one 8-second clip, with three lines of text and an end card.
 status: active
 scenes:
-  - {id: S1, role: moment, type: clip, min: 8, max: 8}
+  - {id: S1, role: moment, type: clip, min: 4, max: 13}  # as long as the spoken line, see video.py
 captions: {style: serif_lines, lines: 3}
 end_card: {seconds: 2, shows: [business name, question]}
 cost_modes:

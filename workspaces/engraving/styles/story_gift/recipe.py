@@ -10,7 +10,7 @@ import copy
 import json
 from pathlib import Path
 
-from app import ai, config, dryrun, editor, media, tts
+from app import ai, config, dryrun, editor, media, music, prices, tts
 from app.bots import node
 from app.flows import Blocked
 from workspaces.engraving import catalog, compliance, experiments, qc, realism
@@ -41,6 +41,49 @@ def cold_source(ctx: dict, sid: str) -> str | None:
 
 def money(x: float) -> str:
     return f"${x:.2f}"
+
+
+# ---- the AI clips: which model, how long, what it costs ----
+def clip_scenes(ctx: dict) -> list[str]:
+    """The scenes that need their own AI clip."""
+    return [sid for sid in order() if is_clip(ctx, sid) and not ctx["scenes"][sid].get("source")]
+
+
+def clip_needs(ctx: dict, sid: str) -> float:
+    """Seconds of clip: the scene's length plus the spare start. With a cold open the opening shows a later part of the same clip."""
+    rows, cold = {r["id"]: r["seconds"] for r in timeline(ctx)}, spec()["cold_open"]["clip_in"]
+    return max([spec()["clip"]["default_in"] + rows[sid],
+                *(cold + rows[x] for x in order() if ctx["scenes"][x].get("source") == sid)])
+
+
+def offer(ctx: dict, t, sid: str) -> dict:
+    """The price of this scene's clip with the model chosen for it (or for the cost mode)."""
+    choice = t.video_choice(ctx["cost_mode"])
+    model = prices.model(ctx["scenes"][sid].get("model") or choice["model"])
+    return prices.quote(model, clip_needs(ctx, sid), choice["resolution"])
+
+
+def model_menu(ctx: dict, t, sid: str) -> dict:
+    """The model dropdown of one clip on the board."""
+    choice = t.video_choice(ctx["cost_mode"])
+    return {"model": ctx["scenes"][sid].get("model") or choice["model"], "models": prices.options(clip_needs(ctx, sid), choice["resolution"])}
+
+
+def clips_cost(ctx: dict, t, scenes: list[str]) -> float:
+    """What these clips cost. One that was already sent costs nothing more."""
+    return sum(o["cost"] for sid in scenes if not t.video_sent(t.file(ctx["scenes"][sid]["file"]), motion(ctx, t, sid), o := offer(ctx, t, sid),
+                                                               scene=sid))
+
+
+def estimate(t, mode: str) -> float:
+    """A whole video in this cost mode, before the voice decides the exact lengths."""
+    total = spec()["cost_modes"][mode]["estimate"]
+    longest = [s["max"] + spec()["clip"]["default_in"] for s in spec()["scenes"] if scene_type(s["id"], mode) == "clip"]
+    if longest:
+        choice = t.video_choice(mode)
+        model = prices.model(choice["model"])
+        total += sum(prices.quote(model, x, choice["resolution"])["cost"] for x in longest)
+    return round(total, 4)
 
 
 # ---- budget guard ----
@@ -107,7 +150,7 @@ async def ok_variant(ctx, t):
     ctx["cast_ids"] = [c["id"] for c in casts(t)]
     ctx["product_ids"] = [p["id"] for p in catalog.usable(t.data_dir("catalog"), config.live_media())]
     opts = variant_options(ctx)
-    est = spec()["cost_modes"][ctx["cost_mode"]]["estimate"]
+    est = estimate(t, ctx["cost_mode"])
     return {"context": f"{ctx['why']}\nChange anything before the idea is written. The idea costs about "
                        f"{money(config.CALL_PRICES['idea'])}; the whole video in {ctx['cost_mode']} mode about {money(est)}. "
                        f"Video budget left this month: {money(t.video_budget_left())}.",
@@ -154,6 +197,8 @@ def normalize(made: dict, ctx: dict) -> dict:
                 s["motion"] = "Slow, gentle push-in; the person reacts naturally."
     if isinstance(made.get("engraving"), dict):
         made["engraving"].setdefault("line2", "")
+    if str(made.get("music_mood")) not in music.MOODS:
+        made["music_mood"] = {"funny": "funny", "cheeky_mild": "funny", "romantic": "romantic"}.get(made["engraving_tone"], "warm")
     return made
 
 
@@ -255,6 +300,7 @@ def idea_fields(made: dict) -> list[dict]:
         else:
             fields.append(dict(key=f"{sid}.zoom", label=f"{sid} movement", value=s.get("zoom", "in"),
                                options=["in", "out", "pan_left", "pan_right"], group=sid))
+    fields.append(dict(key="music_mood", label="Music mood", value=made.get("music_mood", "warm"), options=list(music.MOODS)))
     fields.append(dict(key="caption", label="TikTok caption (German)", value=made.get("caption", ""), long=True))
     return fields
 
@@ -264,7 +310,7 @@ def apply(made: dict, values: dict) -> dict:
     scenes = {s["id"]: s for s in out.get("scenes", [])}
     for key, value in values.items():
         if "." not in key:
-            if key in ("title", "hook_text", "caption"):
+            if key in ("title", "hook_text", "caption", "music_mood"):
                 out[key] = value
             continue
         head, field = key.split(".", 1)
@@ -451,7 +497,7 @@ def segments(ctx: dict, t, final: bool) -> tuple[list, list]:
         src = ctx["scenes"][sc["source"]] if sc.get("source") else sc
         if final and is_clip(ctx, sid) and src.get("clip"):
             clip_in = sc.get("clip_in", spec()["cold_open"]["clip_in"] if sc.get("source") else spec()["clip"]["default_in"])
-            segs.append(editor.Segment("clip", t.file(src["clip"]), row["seconds"], clip_in=clip_in, mute=sc.get("mute", False)))
+            segs.append(editor.Segment("clip", t.file(src["clip"]), row["seconds"], clip_in=clip_in, mute=True))
         else:
             segs.append(editor.Segment("still", t.file(src["file"]), row["seconds"], zoom=sc.get("zoom", "in"), slow=bool(sp.get("slow"))))
         if sc.get("audio"):
@@ -468,12 +514,45 @@ def captions() -> dict:
     return {**spec()["captions"], "label": LABEL}
 
 
+def ambience(ctx: dict, t) -> Path | None:
+    """The room sound for this video: one of your files in sfx/ambience, a different one from video to video. None if there is none."""
+    folder = t.data_dir("sfx/ambience")
+    if ctx.get("ambience") and (folder / ctx["ambience"]).is_file():
+        return folder / ctx["ambience"]
+    files = sorted(p for p in folder.iterdir() if p.suffix.lower() in (".mp3", ".wav", ".m4a", ".ogg", ".flac"))
+    if not files:
+        return None
+    ctx["ambience"] = files[t.run_id % len(files)].name
+    return folder / ctx["ambience"]
+
+
+def track(ctx: dict, t) -> dict | None:
+    """The background music: a kept track of the script's mood from your library. The preview and the final video use the same one."""
+    files, mood, live = t.data_dir("music").parent, normalize(ctx["idea"], ctx)["music_mood"], config.live_media()
+    chosen = next((x for x in music.tracks(files) if x["id"] == ctx.get("music") and x["kept"] and x["mood"] == mood
+                   and not (live and x["provider"] == music.DRY)), None) or music.pick(files, mood, live)
+    ctx["music"] = chosen["id"] if chosen else ""
+    return chosen
+
+
+def music_note(ctx: dict) -> list[str]:
+    return [] if ctx.get("music") else [f"No music: the library has no kept track with the mood {normalize(ctx['idea'], ctx)['music_mood']}. "
+                                        "Add one on the Music page before the next step, or go on without."]
+
+
 async def render(ctx: dict, t, final: bool) -> str:
     segs, voices = segments(ctx, t, final)
+    song = track(ctx, t)
     name, out = t.new_file("mp4")
     info = await asyncio.to_thread(editor.build, segs, voices, out, hook=ctx["idea"]["hook_text"], captions=captions(),
-                                   card=card(), audio=spec()["audio"], preview=not final)
+                                   card=card(), audio=spec()["audio"], preview=not final, ambience=ambience(ctx, t),
+                                   music=song)
     ctx["length" if final else "preview_length"] = info["seconds"]
+    if final:
+        version = t.save_timeline(info["timeline"], name)
+        if song:  # always also without music, for TikTok's own music library. The Videos page and the outbox offer this file.
+            quiet = out.parent / "videos" / str(t.run_id) / f"v{version:04d}-nomusic.mp4"
+            await asyncio.to_thread(music.without, info["timeline"], out.parent, out, quiet)
     return name
 
 
@@ -499,38 +578,54 @@ async def ok_voice(ctx, t):
     low, high = spec()["total_seconds"]
     warn = [] if low <= ctx.get("preview_length", 0) <= high + 0.5 else [
         f"The video is {ctx.get('preview_length', 0):.1f} s long; it should be {low}-{high} s."]
-    clips = [sid for sid in order() if is_clip(ctx, sid) and not ctx["scenes"][sid].get("source")]
-    nxt = f"Next: {len(clips)} AI clip(s), about {money(len(clips) * config.CALL_PRICES['clip'])}." if clips else "Next: the final edit (free)."
+    warn += music_note(ctx)
+    clips, nxt = clip_scenes(ctx), "Next: the final edit (free)."
+    for row in board:
+        if row["id"] in clips:
+            row.update(model_menu(ctx, t, row["id"]), actions=["line", "model"])
+    if clips:
+        try:
+            cost, spent = clips_cost(ctx, t, clips), t.run_cost()
+            nxt = (f"Next: {len(clips)} AI clip(s), about {money(cost)}. This video so far: {money(spent)}, in total about {money(spent + cost)}. "
+                   f"Choose the video model on the clip's card.")
+        except ValueError as err:
+            warn.append(str(err))
+            nxt = "Next: the AI clips. Choose a video model on the clip's card first."
     return {"context": "Play the slideshow with the voice. Change a line and only that line is spoken again. " + nxt,
             "file": ctx["preview"], "board": board, "fields": [], "warnings": warn}
 
 
 # ---- 6 clips ----
+def motion(ctx: dict, t, sid: str) -> str:
+    sc, scene = ctx["scenes"][sid], scene_of(ctx, sid)
+    return realism.motion_prompt({**scene, "motion": sc.get("motion") or scene.get("motion", "")},
+                                 t.lessons(role=STYLE.scene(sid)["role"]).get("video", []))
+
+
 async def make_clip(ctx: dict, t, sid: str) -> None:
-    sc, sp = ctx["scenes"][sid], STYLE.scene(sid)
-    lessons = t.lessons(role=sp["role"]).get("video", [])
-    prompt = realism.motion_prompt({**scene_of(ctx, sid), "motion": sc.get("motion") or scene_of(ctx, sid).get("motion", "")}, lessons)
+    sc, choice, prompt = ctx["scenes"][sid], offer(ctx, t, sid), motion(ctx, t, sid)
     name, out = t.new_file("mp4")
-    if config.live_media():
-        t.can_spend(config.CALL_PRICES["clip"])
-        data, cost = await media.create_video(t.file(sc["file"]), prompt, config.CLIP_SECONDS, config.CLIP_RESOLUTION)
-        t.spent(config.VIDEO_MODEL, cost, "clip", sid)
-        out.write_bytes(data)
-    else:
-        cost = 0.0
-        await asyncio.to_thread(dryrun.silent_clip, t.file(sc["file"]), out, config.CLIP_SECONDS)
-    t.keep(name, "clip", prompt, cost, sp["role"])
-    sc.update(clip=name, clip_prompt=prompt, clip_ok=False)
-    sc.setdefault("clip_in", spec()["clip"]["default_in"])
+    made = await t.video(t.file(sc["file"]), prompt, choice, out, scene=sid, free=not config.live_media())
+    t.keep(name, "clip", prompt, made["cost"], STYLE.scene(sid)["role"])
+    sc.update(clip=name, clip_prompt=prompt, clip_ok=False, clip_seconds=choice["seconds"],
+              clip_info={"model": choice["name"], "seconds": choice["seconds"], "resolution": choice["resolution"], **made})
+    sc["clip_in"] = min(sc.get("clip_in", spec()["clip"]["default_in"]), clip_latest(ctx, sid))
+
+
+def clip_latest(ctx: dict, sid: str) -> float:
+    """The latest start at which the clip still fills its scene."""
+    src = ctx["scenes"][ctx["scenes"][sid].get("source") or sid]
+    length = next(r["seconds"] for r in timeline(ctx) if r["id"] == sid)
+    return round(max(src.get("clip_seconds", 8) - length, 0.0), 2)  # clips from before this was stored are 8 s long
 
 
 async def clips(ctx, t):
-    todo = [sid for sid in order() if is_clip(ctx, sid) and not ctx["scenes"][sid].get("source") and not ctx["scenes"][sid].get("clip")]
+    todo = [sid for sid in clip_scenes(ctx) if not ctx["scenes"][sid].get("clip")]
     needed = [sid for sid in order() if is_clip(ctx, sid)]
     if not needed:
         ctx.setdefault("skip", []).append("ok_clips")
         return {"Result": "No AI clip in this cost mode. The pictures move slowly instead."}
-    guard(t, ctx, f"{len(todo)} AI clip(s)", len(todo) * config.CALL_PRICES["clip"])
+    guard(t, ctx, f"{len(todo)} AI clip(s)", clips_cost(ctx, t, todo))
     for sid in todo:
         await make_clip(ctx, t, sid)
     return {"Result": f"{len(todo)} clip(s) made", "Scenes": ", ".join(needed)}
@@ -545,14 +640,15 @@ async def ok_clips(ctx, t):
         src = ctx["scenes"][sc["source"]] if sc.get("source") else sc
         default_in = spec()["cold_open"]["clip_in"] if sc.get("source") else spec()["clip"]["default_in"]
         board.append({"id": sid, "role": STYLE.scene(sid)["role"], "kind": "clip", "file": src.get("clip"),
-                      "clip_in": sc.get("clip_in", default_in), "mute": sc.get("mute", False),
+                      "clip_in": sc.get("clip_in", default_in), "clip_max": clip_latest(ctx, sid),
                       "approved": sc.get("clip_ok", False) if not sc.get("source") else src.get("clip_ok", False),
-                      "note": f"Uses the {sc['source']} clip." if sc.get("source") else "",
+                      "note": f"Uses the {sc['source']} clip." if sc.get("source") else "", "made": None if sc.get("source") else sc.get("clip_info"),
                       "motion": sc.get("motion") or scene_of(ctx, sid).get("motion", ""), "problem": ctx.get("problems", {}).get(sid),
+                      **({} if sc.get("source") else model_menu(ctx, t, sid)),
                       "actions": ["clip_set"] if sc.get("source") else ["approve", "regenerate", "clip_set"]})
-    return {"context": f"Approve each clip and set where it starts (the first frames often look stiff). Room sound plays "
-                       f"{spec()['audio']['ambient_db']} dB under the voice; switch it off if you hear speech. A new clip costs about "
-                       f"{money(config.CALL_PRICES['clip'])}.", "board": board, "fields": [], "warnings": []}
+    return {"context": "Approve each clip and set where it starts (the first frames often look stiff). Not good? Make it again, also with "
+                       f"another model; the price is next to each model. This video has cost {money(t.run_cost())} so far.",
+            "board": board, "fields": [], "warnings": []}
 
 
 def check_clips(ctx, values) -> list[str]:
@@ -572,6 +668,8 @@ async def assemble(ctx, t):
 async def ok_video(ctx, t):
     low, high = spec()["total_seconds"]
     warn = [] if low <= ctx["length"] <= high + 0.5 else [f"The video is {ctx['length']:.1f} s long; it should be {low}-{high} s."]
+    if not ctx.get("music"):
+        warn.append("This video has no music, because the library has no kept track of its mood.")
     caption = ctx.get("edits", {}).get("caption") or ctx["idea"]["caption"]
     return {"context": f"Watch it once with sound. This run cost {money(t.run_cost())} so far.", "file": ctx["video"],
             "warnings": warn, "fields": [dict(key="caption", label="TikTok caption", value=caption, long=True)]}
@@ -587,7 +685,14 @@ def check_video(ctx, values) -> list[str]:
 
 async def ready(ctx, t):
     t.outbox("TikTok video", ctx["idea"]["title"], ctx["edits"]["caption"], ctx["video"])
-    return {"Result": "In the outbox", "Remember": "Switch on the AI label in TikTok when you post. Add music in TikTok. "
+    how = "Add music in TikTok. "
+    if ctx.get("music"):
+        how = "To use music from TikTok's library instead, download the version without music. "
+        try:
+            music.used(t.data_dir("music").parent, ctx["music"])
+        except LookupError:  # the track was deleted after the video was made
+            pass
+    return {"Result": "In the outbox", "Remember": "Switch on the AI label in TikTok when you post. " + how +
                                                    "Then enter the numbers on the Experiments page.", "file": ctx["video"]}
 
 
@@ -603,7 +708,9 @@ async def act_regenerate(ctx, t, sid, payload):
     if payload.get("what") == "clip":
         if payload.get("motion", "").strip():
             sc["motion"] = payload["motion"].strip()[:400]
-        guard(t, ctx, "a new clip", config.CALL_PRICES["clip"])
+        if payload.get("model"):
+            await act_model(ctx, t, sid, payload)
+        guard(t, ctx, "a new clip", clips_cost(ctx, t, [sid]))
         await make_clip(ctx, t, sid)
         return
     prompt = str(payload.get("prompt", "")).strip()[:900]
@@ -633,12 +740,15 @@ async def act_line(ctx, t, sid, payload):
     ctx["preview"] = await render(ctx, t, final=False)
 
 
+async def act_model(ctx, t, sid, payload):
+    """Another video model for this clip only."""
+    ctx["scenes"][sid]["model"] = prices.model(str(payload.get("model", "")))["id"]
+
+
 async def act_clip_set(ctx, t, sid, payload):
     sc = ctx["scenes"][sid]
     if "clip_in" in payload:
-        sc["clip_in"] = round(min(max(float(payload["clip_in"]), 0.0), max(config.CLIP_SECONDS - 1.0, 0.0)), 2)
-    if "mute" in payload:
-        sc["mute"] = bool(payload["mute"])
+        sc["clip_in"] = round(min(max(float(payload["clip_in"]), 0.0), clip_latest(ctx, sid)), 2)
 
 
 # ---- how a run starts ----
@@ -677,5 +787,6 @@ def make_bot(style) -> dict:
                    voice=voice, ok_voice=ok_voice, clips=clips, ok_clips=ok_clips, assemble=assemble, ok_video=ok_video, ready=ready),
         validate=dict(ok_variant=check_variant, ok_idea=check_idea, ok_images=check_images, ok_clips=check_clips,
                       ok_video=check_video),
-        actions=dict(approve=act_approve, regenerate=act_regenerate, line=act_line, clip_set=act_clip_set),
+        actions=dict(approve=act_approve, regenerate=act_regenerate, line=act_line, clip_set=act_clip_set, model=act_model),
+        estimate=estimate, model_slots=[m for m in modes if any(scene_type(s["id"], m) == "clip" for s in style.spec["scenes"])],
         retry_settable={"cost_mode": modes})

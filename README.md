@@ -40,13 +40,32 @@ The text on screen and the end card are added on this computer for free. Nothing
 To get a new idea on its own every few days, open the Map, choose Video maker and set the number of days. The app must be running.
 The prepared ideas are in `workspaces/engraving/ideas.py`.
 
+## Edit a finished video
+
+The **Videos** page shows every finished video with all its versions. Editing happens on your computer: it costs nothing
+and never calls an AI, and the videos are not sent to any other server.
+
+1. Build the editor once, and again after a fresh checkout. This needs Node.js and internet, and takes a few minutes:
+
+       .venv\Scripts\python editor/build.py
+
+2. **Videos > Edit in browser editor** opens the video as separate pieces: pictures, clips, voice, captions, end card, music.
+3. **Save** makes a new version. Older versions are never overwritten.
+4. **Make final video** exports the MP4 in the browser. The app checks it (size, 30 fps, H.264 and AAC, length), sets the
+   loudness to -14 LUFS and also makes the version without music. Keep the tab open and visible until it is done.
+
+You need Chrome or Edge on a computer, and the app must be opened at `http://localhost` or over `https`.
+**Download Kdenlive project** is the backup: the cuts, sounds and texts for a normal editing program.
+A video made before this page existed opens as one piece, so its captions cannot be changed.
+The editor is [FreeCut](https://github.com/walterlow/freecut) (MIT). Every library in it is listed in `THIRD_PARTY_LICENSES.md`.
+
 ## Video styles
 
 Every kind of video is a **style**: one folder in `workspaces/engraving/styles/`. Each style has its own bot.
 
 | Style | What it makes |
 |---|---|
-| `single_take` | The Video maker above: a front picture (2 s), an engraving picture that becomes an 8-second clip, three lines of text. Pictures are checked and remade up to twice. |
+| `single_take` | The Video maker above: a front picture (2 s), an engraving picture that becomes a clip as long as the spoken line, three lines of text. Pictures are checked and remade up to twice. |
 | `story_gift` | **Story video**: a 22-30 s gift story in 7 scenes (hook, problem, discovery, product, engraving, reaction, payoff) with German voiceover, word-by-word captions and an end card. |
 | `strap_swap_asmr`, `pov_text_only`, `unboxing` | Ideas for later. Only a description, no bot yet. |
 
@@ -64,8 +83,8 @@ Every kind of video is a **style**: one folder in `workspaces/engraving/styles/`
 
 | Cost mode | Clips | About per video |
 |---|---|---|
-| full | hook and reaction | $1.45 |
-| lean | reaction only | $0.89 |
+| full | hook and reaction | $0.33 plus two clips |
+| lean | reaction only | $0.33 plus one clip |
 | stills_only | none, the pictures move slowly | $0.33 |
 
 All video styles share one monthly budget (Experiments page). Before every paid step the app checks what is left;
@@ -76,6 +95,44 @@ Rules the code enforces for story videos: no prices, discounts or delivery promi
 voice; no superlatives about the product; no customers, reviews or ratings; Apple only as "passend für Apple Watch";
 "für fast jede Uhr" only for straps marked that way; only the engraving scene shows text; the label "Szene
 nachgestellt" is always on screen; the end card always says "Nur das Armband – Uhr nicht enthalten".
+
+### Choose the video model
+
+- **Settings** page: the default model and resolution for the Video maker and for each cost mode of Story video, and the
+  keys. **Compare models** page: one picture and one motion text, made by two or three models next to each other.
+- Story video: choose another model for one clip at the voice step (before it is paid) or when you make a clip again.
+- Every option shows the price for exactly this clip. The paid length is the scene plus 0.5 s, rounded up to a length the
+  model can make. In the Video maker the length follows the spoken line.
+- Prices come from OpenRouter once a day; `VIDEO_MODELS` in `app/config.py` is the fallback table and the list of models.
+  The ledger stores the real cost. fal.ai names no cost, so there the estimate is booked and marked.
+- Clips of Story video have no sound. For a quiet room sound, put free audio files (MP3, WAV, M4A, OGG, FLAC) into
+  `data/files/engraving/sfx/ambience/`. Each video uses one of them; with an empty folder there is none.
+- The Video maker only offers models that make sound, because the video model speaks the narrator.
+- If the app stops while a clip is being made, press "Try this step again" or "Make again" without changing anything: the
+  same job is picked up and not paid twice.
+
+### Background music
+
+The **Music** page is your own library. The script picks only a mood (warm, romantic, funny, cosy, uplifting or
+christmas; you can change it when you approve the script). The app takes the kept track of that mood that was used
+least and fits it to the video. Without a fitting track the video is made without music, with a warning.
+
+- **Upload (free):** make an instrumental track on acemusic.ai with the model **ACE-Step 1.5** and add the file. Songs
+  from their other models may not be used commercially on the free plan, so the form refuses them. It relies on what
+  you choose there: the app cannot hear which model made a file.
+- **Lyria 3 clip, free:** through OpenRouter, with a price limit of $0. On 26 December 2026 OpenRouter answered that the
+  model is not available for free. `tools/test_lyria.py` tries it again.
+- **Lyria 3 clip, paid ($0.04):** only after you switch on "Allow paid music". It counts in the video budget. Lyria
+  tracks carry Google's inaudible SynthID watermark.
+- **ACE-Step on this computer:** appears when its server answers on `http://127.0.0.1:8001` (`ACESTEP_URL`). Not tried yet.
+
+MusicGen, Stable Audio Open and YuE may not be used commercially and are refused. Prompts are made of fixed words, so
+they never name an artist or a song.
+
+Each track is a folder in `data/files/<workspace>/music/` with the original file, `track.wav` (-14 LUFS, loops without a
+gap, at most 60 seconds) and `music.yaml` (mood, speed, source, prompt, licence, cost, date). In a video the music is
+about 24 dB under the voice, 18 dB in pauses and 12 dB on the end card. Every video with music is also saved
+without it: use "Download without music" in the Outbox when you want a song from TikTok's Commercial Music Library.
 
 ### Try everything for free: dry run
 
@@ -107,6 +164,18 @@ Add a key to `.env` and restart the app:
 - `CLAUDE_API_KEY`: an OpenRouter key (starts with `sk-or-`). Claude Sonnet 5.5 then writes the texts, and Gemini is the backup if that call fails. Set `TEXT_AI=gemini` to swap them.
 - `ANTHROPIC_API_KEY`: optional, a direct Anthropic key. Used for Claude only if there is no OpenRouter key.
 
+### Keys from the Settings page
+
+`OPENROUTER_API_KEY` and `FAL_KEY` can be typed on the Settings page. They are saved encrypted in
+`data/keys.env`, readable only by the user the app runs as, work at once and win over `.env`. The master key
+(`KEYS_MASTER_KEY`) is in `.env` or Secret Manager, never in the data folder. On your own computer the app makes it by itself.
+On a server do this once:
+
+    docker compose exec app python -c "from app import vault; print(vault.new_master())"
+
+Put the result in the server's `.env` as `KEYS_MASTER_KEY=...` and run `docker compose up -d`. Leave `keys.env` out of
+backups. If the master key is lost, type the keys again.
+
 On a Google Cloud machine you can keep the keys out of `.env`: set `SECRET_MANAGER_PROJECT` and store secrets named
 `GEMINI_API_KEY`, `ANTHROPIC_API_KEY` and `APP_PASSWORD` in Secret Manager. Keys are never written into the code.
 
@@ -126,9 +195,14 @@ Costs on screen are estimates from the prices in `app/config.py`. A bot can go s
 | `workspaces/engraving/realism.py`, `qc.py`, `compliance.py`, `experiments.py` | Prompt rules, picture checks, text rules, experiment picker |
 | `app/styles.py` | Loads the style folders |
 | `app/editor.py`, `app/tts.py`, `app/vision.py`, `app/dryrun.py` | Story editing, voice, picture checks, free placeholders |
-| `app/vault.py` | Keys from the environment or Secret Manager |
+| `app/vault.py`, `app/keys.py` | Keys from the environment or Secret Manager; keys saved on the Settings page |
+| `app/prices.py`, `app/providers.py`, `app/compare.py` | Video models and prices, OpenRouter and fal.ai, the comparison page |
+| `app/music.py`, `app/music_providers.py`, `app/music_api.py` | Music library, where tracks come from, the Music page |
 | `app/ai.py` | The call to Gemini or Claude for texts |
 | `app/media.py` | Pictures, videos and the text on screen |
+| `app/timeline.py`, `app/render.py` | The timeline file of a video (`files/videos/<run>/v0001.json`) and the renderer that makes the MP4 from it |
+| `app/video_api.py`, `app/freecut.py`, `app/finish.py`, `app/kdenlive.py` | The Videos page, the browser editor's project file, final checks and loudness, Kdenlive export |
+| `editor/` | Builds the browser editor into `app/static/freecut` |
 | `app/db.py` | Storage |
 | `app/host.py` | Facts for the System page |
 | `app/main.py` | Web server and sign-in |

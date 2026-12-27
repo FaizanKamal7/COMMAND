@@ -101,6 +101,8 @@ a.btn{text-decoration:none;color:inherit;display:inline-block}
 .link{background:none;border:0;padding:0;text-decoration:underline;cursor:pointer;color:var(--ai)}
 .canvas.wide .node{width:122px;padding:9px}.canvas.wide .node b{font-size:14px}
 .runs .when{display:block;font-size:13px;color:var(--soft)}
+.videos{display:grid;grid-template-columns:minmax(200px,300px) minmax(0,1fr);gap:16px;align-items:start}@media(max-width:800px){.videos{grid-template-columns:1fr}}
+.videos .shot{max-height:560px;max-width:100%;margin-top:10px}.vlist{display:grid;gap:6px;margin-top:10px}.vlist button{display:block;width:100%;text-align:left;background:none;border:1px solid var(--line);border-radius:7px;padding:8px 10px;font:inherit;color:inherit;cursor:pointer}.vlist button[aria-current]{border-color:var(--ai);font-weight:600}.vlist .when{display:block;font-weight:400}
 .gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}
 .gallery .panel{padding:14px}.gallery .shot{margin-top:8px;width:100%;max-height:440px;object-fit:contain}
 .gallery details{margin-top:8px;font-size:14px}.gallery summary{cursor:pointer;color:var(--ai)}
@@ -149,15 +151,18 @@ const W=(path,body)=>api(`ws/${S.ws}`+(path?'/'+path:''),body);
 let tt;function toast(m,bad){const t=$('#toast');t.textContent=m;t.className=bad?'bad':'';t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,bad?7000:3000)}
 const safe=fn=>async(...a)=>{try{await fn(...a)}catch(e){toast(e.message,true)}};
 async function load(){S.sys=await api('system');if(!S.sys.workspaces.some(w=>w.id===S.ws))S.ws=S.sys.workspaces[0].id;S.data=await W();if(!bot())S.bot='manager';
-  if(S.tab==='history')S.hist=await W('history');if(S.tab==='catalog')S.cat=await W('catalog');if(S.tab==='experiments')S.exp=await W('experiments')}
+  if(S.tab==='history')S.hist=await W('history');if(S.tab==='videos')S.vids=await W('videos');if(S.tab==='catalog')S.cat=await W('catalog');if(S.tab==='experiments')S.exp=await W('experiments');
+  if(S.tab==='settings'){S.keys=(await api('keys')).keys;S.models=space().has_styles?await W('models'):null}
+  if(S.tab==='music')S.mus=await W('music');
+  if(S.tab==='compare'){S.cmp=(await W('compare')).comparisons;await quoteCompare()}}
 const bot=(id=S.bot)=>S.data.bots.find(b=>b.id===id),space=()=>S.sys.workspaces.find(w=>w.id===S.ws),money=x=>'$'+x.toFixed(x&&x<.1?4:2);
-const go=(tab,more={})=>safe(async()=>{Object.assign(S,{tab,edit:null,form:null},more);await load();draw()})();
+const go=(tab,more={})=>safe(async()=>{Object.assign(S,{tab,edit:null,form:null},more);await load();draw();if(tab==='compare')followCompare()})();
 function drawNav(){const w=S.data.waiting.length,o=S.data.outbox.filter(x=>!x.done).length;
   $('#ws').replaceChildren(...S.sys.workspaces.map(x=>el('option',{value:x.id},x.name)),el('option',{value:''},'New workspace…'));$('#ws').value=S.ws;
-  $('#nav').replaceChildren(...[['map','Map'],['business','Business'],['bots','Bots'],['approvals','Approvals',w],['outbox','Outbox',o],['history','History'],space().has_products&&['products','Products'],space().has_styles&&['catalog','Catalog'],space().has_styles&&['experiments','Experiments'],['system','System']].filter(Boolean).map(([id,l,n])=>
+  $('#nav').replaceChildren(...[['map','Map'],['business','Business'],['bots','Bots'],['approvals','Approvals',w],['outbox','Outbox',o],['videos','Videos'],['history','History'],space().has_products&&['products','Products'],space().has_styles&&['catalog','Catalog'],space().has_styles&&['music','Music'],space().has_styles&&['experiments','Experiments'],space().has_styles&&['compare','Compare models'],['settings','Settings'],['system','System']].filter(Boolean).map(([id,l,n])=>
     el('button',{'aria-current':S.tab===id&&'page',onclick:()=>go(id)},l,n?el('span',{class:'count'},String(n)):null)));
   $('#mode').textContent=(S.sys.host.dry_run?'DRY RUN, nothing is paid. ':'')+(S.sys.host.model?'AI writing: on':'AI writing: off')+', AI pictures and video: '+(S.sys.host.live_media?'on':'off (free placeholders)')}
-function draw(){drawNav();$('#main').replaceChildren(...({map:mapView,business:businessView,bots:botsView,approvals:approvalsView,outbox:outboxView,history:historyView,products:productsView,catalog:catalogView,experiments:experimentsView,system:systemView,newws:newWorkspace})[S.tab]().flat().filter(Boolean))}
+function draw(){drawNav();$('#main').replaceChildren(...({map:mapView,business:businessView,bots:botsView,approvals:approvalsView,outbox:outboxView,history:historyView,videos:videosView,products:productsView,catalog:catalogView,experiments:experimentsView,music:musicView,compare:compareView,settings:settingsView,system:systemView,newws:newWorkspace})[S.tab]().flat().filter(Boolean))}
 // Times are stored in UTC; show them in your own time zone.
 const when=t=>t?new Date(t.replace(' ','T')+'Z').toLocaleString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'';
 const page=(h,p,...btn)=>el('div',{class:'head'},el('div',{},el('h2',{},h),el('p',{class:'muted'},p)),...btn);
@@ -282,7 +287,7 @@ function approval(run){const[id,s]=Object.entries(run.steps).find(([,s])=>s.stat
     o.copy?el('div',{class:'row'},el('a',{class:'btn',href:o.link[1],target:'_blank',rel:'noopener'},o.link[0]),o.copy.map(([l,t])=>el('button',{class:'btn',type:'button',onclick:safe(async()=>{await navigator.clipboard.writeText(t);toast('Copied')})},l))):null,
     o.upload?el('label',{},'Your clip (MP4)',el('input',{type:'file',accept:'video/mp4',onchange:safe(async e=>{const f=e.target.files[0];if(!f)return;toast('Adding the clip…');await upload(`runs/${run.id}/clip`,f);if(S.tab==='bots')await openRun(run.id);else{await load();draw()}toast('Clip added. Now press Approve.')})})):null,
     o.file?shot(o.file):null,o.board?board(run,o.board):null,
-    o.fields.map(x=>el('label',{},x.label,x.options?el('select',{name:x.key},x.options.map(v=>el('option',{value:v,selected:v===x.value},v))):
+    o.fields.map(x=>el('label',{},x.label,x.options?el('select',{name:x.key},x.options.map(v=>el('option',{value:v,selected:v===x.value},x.labels?.[v]||v))):
       x.long?el('textarea',{name:x.key,required:!x.optional,rows:Math.min(9,x.value.split('\n').reduce((a,l)=>a+Math.max(1,Math.ceil(l.length/90)),0)+1),value:x.value}):el('input',{name:x.key,required:!x.optional,value:x.value}))),
     el('div',{class:'row'},el('button',{class:'btn go'},'Approve'),el('button',{class:'btn',type:'button',onclick:()=>send(false)},'Reject'),o.redo?el('button',{class:'btn',type:'button',onclick:()=>send(false,true)},o.redo.label):null));
   const send=safe(async(ok,redo)=>{await W(`runs/${run.id}/decision`,{approve:ok,redo:!!redo,edits:Object.fromEntries(new FormData(form))});
@@ -294,23 +299,26 @@ function board(run,items){return el('div',{class:'board'},items.map(it=>boardIte
 function boardItem(run,it){const busy=run.busy?.[it.id],off=!!busy,has=a=>it.actions?.includes(a);
   const doIt=(action,payload)=>safe(async()=>{await W(`runs/${run.id}/items/${it.id}/${action}`,{payload});toast('Working on '+it.id+'…');await settleRun(run.id)});
   const prompt=el('textarea',{rows:5,value:it.prompt||''}),line=el('textarea',{rows:2,value:it.text||''}),motion=el('textarea',{rows:3,value:it.motion||''});
-  const inp=el('input',{type:'number',min:0,max:7,step:0.1,value:it.clip_in??0.5,style:'width:90px;display:inline-block;margin:0 6px',onkeydown:e=>{if(e.key==='Enter')e.preventDefault()}}),mute=el('input',{type:'checkbox',checked:!!it.mute});
+  const inp=el('input',{type:'number',min:0,max:it.clip_max??7,step:0.1,value:it.clip_in??0.5,style:'width:90px;display:inline-block;margin:0 6px',onkeydown:e=>{if(e.key==='Enter')e.preventDefault()}});
+  const model=it.models?modelSelect(it.models,it.model,it.kind==='voice'?()=>doIt('model',{model:model.value})():null):null;if(model&&off)model.disabled=true;
   return el('div',{class:'item'+(it.approved?' ok':'')},el('b',{},`${it.id} · ${it.role}`),' ',it.approved?el('span',{class:'tag good'},'Approved'):null,busy?el('span',{class:'tag'},'Working…'):null,
     it.note?el('div',{class:'muted',style:'font-size:13px'},it.note):null,
     it.kind==='clip'&&it.file||it.kind==='picture'&&it.file||it.kind==='voice'&&it.file?shot(it.file):null,
     it.kind==='voice'&&it.audio?shot(it.audio):null,
     (it.badges||[]).map(([lv,t])=>el('span',{class:'badge '+lv},t)),it.problem?el('span',{class:'badge bad'},it.problem):null,
     it.kind==='voice'?el('div',{class:'muted',style:'font-size:13px;margin-top:6px'},`Scene ${it.seconds}s · voice ${it.vo_seconds??'?'}s`):null,
+    it.made?el('div',{class:'muted',style:'font-size:13px;margin-top:6px'},`${it.made.model}, ${it.made.seconds} s in ${it.made.resolution}: ${money(it.made.cost)}${it.made.estimated?' (estimate)':' paid'}, made in ${took(it.made.took)}`):null,
     it.kind==='picture'&&has('regenerate')?el('label',{style:'margin-top:8px'},'Picture prompt (English)',prompt):null,
     it.kind==='voice'&&has('line')?el('label',{style:'margin-top:8px'},'Voiceover (German)',line):null,
     it.kind==='clip'&&has('regenerate')?el('label',{style:'margin-top:8px'},'Motion (English)',motion):null,
-    it.kind==='clip'&&has('clip_set')?el('div',{class:'row'},el('label',{class:'inline'},'Starts at',inp,'s'),el('label',{class:'inline'},mute,'Mute room sound'),
-      el('button',{class:'btn',type:'button',disabled:off,onclick:()=>doIt('clip_set',{clip_in:+inp.value,mute:mute.checked})()},'Save')):null,
+    it.kind==='clip'&&has('clip_set')?el('div',{class:'row'},el('label',{class:'inline'},'Starts at',inp,'s'),
+      el('button',{class:'btn',type:'button',disabled:off,onclick:()=>doIt('clip_set',{clip_in:+inp.value})()},'Save')):null,
+    model?el('label',{style:'margin-top:8px'},it.kind==='voice'?'Video model for this clip':'Video model for a new clip',model):null,
     el('div',{class:'row'},
       has('approve')?el('button',{class:'btn'+(it.approved?'':' go'),type:'button',disabled:off,onclick:()=>doIt('approve',{approved:!it.approved,what:it.kind})()},it.approved?'Undo approval':'Approve'):null,
-      has('regenerate')?el('button',{class:'btn',type:'button',disabled:off,onclick:()=>doIt('regenerate',it.kind==='clip'?{what:'clip',motion:motion.value}:{prompt:prompt.value})()},'Make again'):null,
+      has('regenerate')?el('button',{class:'btn',type:'button',disabled:off,onclick:()=>doIt('regenerate',it.kind==='clip'?{what:'clip',motion:motion.value,model:model?.value}:{prompt:prompt.value})()},'Make again'):null,
       has('line')?el('button',{class:'btn',type:'button',disabled:off,onclick:()=>doIt('line',{text:line.value})()},'Speak again'):null))}
-async function settleRun(id){for(let i=0;i<600;i++){const r=await W('runs/'+id);if(r.status!=='running'&&!Object.keys(r.busy).length)break;await new Promise(x=>setTimeout(x,700))}
+async function settleRun(id){for(let i=0;i<1800;i++){const r=await W('runs/'+id);if(r.status!=='running'&&!Object.keys(r.busy).length)break;await new Promise(x=>setTimeout(x,700))}
   if(S.tab==='bots')await openRun(id);else{await load();draw()}}
 function approvalsView(){const w=S.data.waiting;return[page('Approvals','Nothing reaches the outbox until you approve it.'),
   w.length?el('div',{class:'stack'},w.map(r=>el('section',{class:'panel'},approval(r)))):el('p',{class:'panel muted'},'Nothing is waiting for you.')]}
@@ -328,7 +336,31 @@ function businessView(){const p=S.data.profile,form=el('form',{class:'panel',ons
 function outboxView(){const o=S.data.outbox;return[page('Outbox','Approved items. This version does not post or send anything: copy the text and use it yourself.'),
   o.length?el('div',{class:'stack'},o.map(x=>el('section',{class:'panel out'+(x.done?' done':'')},el('div',{class:'muted'},`${x.channel}, from ${botName(x.bot)}`),el('h3',{},x.title),el('pre',{},x.body),x.file?shot(x.file):null,
     el('div',{class:'row'},el('button',{class:'btn',onclick:safe(async()=>{await navigator.clipboard.writeText(x.body);toast('Copied')})},'Copy text'),x.file?el('a',{class:'btn',href:src(x.file),download:x.file},'Download video'):null,
+      x.with_music?el('a',{class:'btn',href:`/api/ws/${S.ws}/videos/${x.run_id}/file?version=${x.with_music}&music=false&download=true`,download:true},'Download without music'):null,
       el('button',{class:'btn',onclick:safe(async()=>{await W('outbox/'+x.id,{done:!x.done});await load();draw()})},x.done?'Mark as open':'Mark as done'))))):el('p',{class:'panel muted'},'Approve something and it appears here.')]}
+// ---- finished videos: versions, the browser editor, downloads ----
+const NOPICTURE=!('showDirectoryPicker' in window&&'VideoEncoder' in window);
+function videosView(){const all=S.vids||[],v=all.find(x=>x.run===S.vid)||all[0];
+  const intro=page('Videos','Finished videos and their versions. Editing and making a video again happens on your computer: it costs nothing and never calls an AI.');
+  if(!v)return[intro,el('p',{class:'panel muted'},'No finished video yet. When a bot has made one, it appears here.')];
+  return[intro,el('div',{class:'videos'},el('div',{class:'panel'},el('h3',{},'Videos ('+all.length+')'),el('div',{class:'vlist'},all.map(x=>el('button',{type:'button','aria-current':x===v&&'true',onclick:()=>{S.vid=x.run;S.ver=null;draw()}},x.title,el('span',{class:'when'},'#'+x.run+', '+(x.versions.length?x.versions.length+(x.versions.length===1?' version':' versions'):'made before versions were kept')))))),videoCard(v))]}
+function videoCard(v){const base=`/api/ws/${S.ws}/videos/${v.run}`,x=v.versions.find(y=>y.version===S.ver)||v.versions[0],last=x&&x===v.versions[0];
+  const edit=v.editor?NOPICTURE?el('p',{class:'muted'},'To edit, open this page in Chrome or Edge on a computer'+(window.isSecureContext?'.':', at http://localhost or an https address.')):null:el('p',{class:'muted'},'The browser editor is not built yet. Run once: .venv\\Scripts\\python editor\\build.py');
+  if(!x)return el('section',{class:'panel'},el('h3',{},v.title),shot(v.old),el('p',{class:'muted'},'This video was made before versions were kept. You can cut it, add texts, pictures and music. Its own texts are part of the picture.'),
+    el('div',{class:'row'},v.editor&&!NOPICTURE?el('button',{class:'btn go',type:'button',onclick:safe(async()=>{await W(`videos/${v.run}/import`,{});location.href='/editor/'+v.id})},'Edit in browser editor'):null,el('a',{class:'btn',href:src(v.old),download:v.old},'Download MP4')),edit);
+  const file=(music,down)=>`${base}/file?version=${x.version}&music=${music}`+(down?'&download=true':'');
+  const level=s=>s&&s.lufs!=null?`${s.lufs.toFixed(1)} LUFS, peak ${s.peak.toFixed(1)} dB`:'no sound';
+  return el('section',{class:'panel'},el('h3',{},v.title+', version '+x.version),
+    x.ready?el('video',{class:'shot',controls:true,playsinline:true,preload:'metadata',src:file(true)}):el('p',{class:'todo'},last?'This version is saved, but its final video has not been made yet.':'No final video was made of this version.'),
+    el('div',{class:'row'},v.editor&&!NOPICTURE?[el('a',{class:'btn'+(x.ready?' go':''),href:'/editor/'+v.id},'Edit in browser editor'),!x.ready&&last?el('a',{class:'btn go',href:'/editor/finish/'+v.id},'Make final video'):null]:null,
+      x.ready?[el('a',{class:'btn',href:file(true,true)},'Download MP4'),el('a',{class:'btn',href:file(false,true)},'Download MP4 without music')]:null,
+      el('a',{class:'btn',href:`${base}/kdenlive?version=${x.version}`},'Download Kdenlive project')),edit,
+    v.draft?el('p',{class:'muted'},'There are changes that were kept automatically but not saved. The editor opens with them.'):null,
+    x.ready&&!x.music?el('p',{class:'muted'},'This version has no music, so both downloads are the same.'):null,
+    x.sound?el('p',{class:'muted'},'Loudness: '+level(x.sound.music)+(x.sound.nomusic?'; without music '+level(x.sound.nomusic):'')):null,
+    x.notes.length?el('details',{},el('summary',{},'Edits that only the browser editor knows ('+x.notes.length+')'),el('p',{class:'muted'},'They are in the final video, but not in timeline.json or the Kdenlive project.'),el('ul',{},x.notes.map(n=>el('li',{},n)))):null,
+    el('h3',{style:'margin-top:16px'},'Versions'),el('div',{class:'vlist'},v.versions.map(y=>el('button',{type:'button','aria-current':y===x&&'true',onclick:()=>{S.ver=y.version;draw()}},'Version '+y.version+(y.source==='app'?', made by the app':', edited from version '+y.from),
+      el('span',{class:'when'},new Date(y.created*1000).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})+', '+y.seconds+' s'+(y.ready?'':', no final video'))))))}
 // ---- history: everything made, your feedback, and what the bots learned from it ----
 const MADE={picture:'Picture',clip:'AI video clip',video:'Final video with text'},AREA={story:'Story and words',picture:'Picture',video:'Video and sound'};
 function historyView(){const h=S.hist||{media:[],lessons:[]};
@@ -416,6 +448,35 @@ function castForm(){const kinds=S.cat.cast_kinds;return el('form',{class:'card',
 
 // ---- experiments: budget, what each video tried, how it did ----
 const DIMS=[['angle','Angle'],['hook_type','Hook'],['engraving_tone','Tone'],['occasion','Occasion'],['cast_id','Cast'],['product_id','Product']];
+// ---- the music library ----
+const PROVIDER={upload:'Uploaded','dry-run':'Placeholder (dry run)','openrouter-lyria-free':'Lyria 3 clip, free','openrouter-lyria':'Lyria 3 clip, paid','local-acestep':'ACE-Step on this computer'};
+async function refreshMusic(m){await load();draw();if(m)toast(m)}
+function moodPick(){const m=S.mus.moods,bpm=el('input',{name:'bpm',type:'number',min:40,max:220,required:true,value:Object.values(m)[0],style:'width:90px'});
+  return[el('label',{class:'inline'},'Mood',el('select',{name:'mood',style:'width:auto',onchange:e=>{bpm.value=m[e.target.value]}},Object.keys(m).map(k=>el('option',{},k)))),el('label',{class:'inline'},'Speed (bpm)',bpm)]}
+function musicView(){const x=S.mus;if(!x)return[page('Music','Loading…')];
+  const price=()=>{const p=x.providers.find(p=>p.id===prov.value)?.price||0,n=+count.value||0;total.textContent=x.dry_run?'Dry run: free placeholders.':p?`${n} × ${money(p)} = ${money(n*p)}`:'Free';},
+    prov=el('select',{style:'width:auto',onchange:()=>price()},x.providers.map(p=>el('option',{value:p.id,selected:p.id===x.default},p.label))),
+    count=el('input',{type:'number',min:1,max:5,value:1,required:true,style:'width:70px',oninput:()=>price()}),total=el('b',{});price();
+  const have=k=>x.tracks.filter(t=>t.mood===k&&t.kept&&!(x.live&&t.provider==='dry-run')).length;
+  return[page('Music','Your own background tracks, used again and again. The script picks a mood; the app picks the kept track of that mood that was used least.'),
+    el('div',{class:'stack'},
+      el('section',{class:'panel'},el('h3',{},'Upload a track (free)'),el('p',{class:'muted',style:'margin:4px 0 0'},'Make an instrumental track without vocals at ',el('a',{href:'https://acemusic.ai',target:'_blank',rel:'noopener'},'acemusic.ai'),' with the model ACE-Step 1.5, 20 to 40 seconds or longer (the first 60 seconds are used). Songs from their other models may not be used in ads on the free plan.'),
+        el('form',{onsubmit:safe(async e=>{e.preventDefault();const d=new FormData(e.target),b=e.submitter;b.disabled=true;try{const q=new URLSearchParams({mood:d.get('mood'),bpm:d.get('bpm'),model:d.get('model'),note:d.get('note')});await upload('music/upload?'+q,d.get('file'));await refreshMusic('Track added')}finally{b.disabled=false}})},
+          el('div',{class:'row'},el('input',{type:'file',name:'file',required:true,'aria-label':'Music file',accept:'audio/*,.mp3,.wav,.flac,.ogg,.m4a',style:'width:auto'}),moodPick()),
+          el('div',{class:'row'},el('label',{class:'inline'},'Made with',el('select',{name:'model',required:true,style:'width:auto'},el('option',{value:''},'Choose…'),el('option',{},x.upload_model),el('option',{value:'other'},'Another model'))),el('label',{class:'inline'},'Source note',el('input',{name:'note',maxlength:300,placeholder:'for example the link to the song'})),el('button',{class:'btn go'},'Add track')))),
+      el('section',{class:'panel'},el('h3',{},'Generate tracks'),el('p',{class:'muted',style:'margin:4px 0 0'},'Instrumental only. The prompt is made of fixed words, so it never names an artist or a song.'),
+        !x.dry_run&&!x.has_key?el('div',{class:'warn'},'Add the OpenRouter key on the Settings page first.'):null,
+        el('form',{onsubmit:safe(async e=>{e.preventDefault();const d=new FormData(e.target),b=e.submitter,n=+count.value,p=prov.value;b.disabled=true;let made=0;try{for(;made<n;made++){toast(`Making track ${made+1} of ${n}…`);await W('music/generate',{provider:p,mood:d.get('mood'),bpm:+d.get('bpm')})}await refreshMusic(`${n} track(s) made. Listen and keep the good ones.`)}catch(err){if(made)await refreshMusic();throw Error((made?`${made} of ${n} made. `:'')+err.message)}finally{b.disabled=false}})},
+          el('div',{class:'row'},el('label',{class:'inline'},'With',prov),moodPick(),el('label',{class:'inline'},'How many',count),el('button',{class:'btn go'},'Generate'),total)),
+        el('label',{class:'inline',style:'margin-top:12px'},el('input',{type:'checkbox',checked:x.allow_paid,onchange:safe(async e=>{await W('music/settings',{allow_paid:e.target.checked});await refreshMusic('Saved')})}),'Allow paid music ($0.04 per track, counted in the video budget)')),
+      el('section',{class:'panel'},el('h3',{},'Library'),el('p',{class:'muted',style:'margin:4px 0 0'},'Ready for videos: '+Object.keys(x.moods).map(k=>k+' '+have(k)).join(', ')+'.'),
+        x.tracks.length?x.tracks.map(t=>el('div',{style:'border-top:1px solid var(--line);margin-top:12px;padding-top:12px'},el('b',{},t.mood),el('span',{class:'muted'},` · ${t.bpm} bpm · ${Math.round(t.seconds)} s · ${PROVIDER[t.provider]||t.provider} · ${t.cost?money(t.cost):'free'} · used ${t.uses}× · ${t.date.slice(0,10)}`),
+          t.note?el('div',{class:'muted',style:'font-size:14px'},t.note):null,
+          el('div',{class:'row',style:'margin-top:6px'},el('audio',{controls:true,loop:true,preload:'none',src:src(t.file)}),el('span',{class:'st '+(t.kept?'done':'waiting')},t.kept?'Kept':'Not used yet'),
+            el('button',{class:'btn',onclick:safe(async()=>{await W(`music/${t.id}/keep`,{kept:!t.kept});await refreshMusic()})},t.kept?'Stop using':'Keep'),
+            el('button',{class:'btn',onclick:safe(async()=>{if(!confirm('Delete this track? Finished videos keep their music.'))return;await W(`music/${t.id}/remove`,{});await refreshMusic('Deleted')})},'Delete')),
+          el('details',{},el('summary',{class:'muted',style:'font-size:14px'},'Licence and prompt'),el('p',{class:'muted',style:'margin:4px 0;font-size:14px'},t.licence),t.prompt?el('p',{class:'muted',style:'margin:4px 0;font-size:14px'},t.prompt):null)))
+          :el('p',{class:'muted'},'No track yet. Two or three per mood are a good start.')))]}
 function experimentsView(){const x=S.exp;if(!x)return[page('Experiments','Loading…')];const left=x.budget-x.spent;
   const bud=el('input',{type:'number',min:0,step:'0.5',value:x.budget,style:'width:120px'}),mode=el('select',{style:'width:auto'},['lean','full','stills_only'].map(m=>el('option',{selected:m===x.cost_mode},m)));
   return[page('Experiments','Every story video tries one combination. Enter the TikTok numbers after posting; the next videos lean towards what worked (70%) and keep trying what was used least (30%).'),
@@ -426,7 +487,7 @@ function experimentsView(){const x=S.exp;if(!x)return[page('Experiments','Loadin
         el('div',{class:'row'},el('label',{class:'inline'},'Monthly budget ($)',bud),el('label',{class:'inline'},'Cost mode for scheduled videos',mode),
           el('button',{class:'btn go',onclick:safe(async()=>{await W('video-settings',{budget:+bud.value,cost_mode:mode.value});S.exp=await W('experiments');draw();toast('Saved')})},'Save')),
         el('p',{class:'muted'},'How often a new idea starts on its own is set per style on the Map (Story video: every … days).'),
-        x.ledger.by_kind.length?table([['Style'],['Call type'],['Calls','n'],['Cost','n']],x.ledger.by_kind.map(r=>[r.style,r.kind||'other',r.calls,money(r.cost)])):null),
+        x.ledger.by_kind.length?table([['Style'],['Call type'],['Calls','n'],['Cost','n'],['Cost only estimated','n']],x.ledger.by_kind.map(r=>[r.style,r.kind||'other',r.calls,money(r.cost),r.estimated?r.estimated+' of '+r.calls:'-'])):null),
       x.styles.filter(s=>s.status==='active'&&x.styles_data[s.name]).map(s=>styleSection(s,x.styles_data[s.name])),
       el('section',{class:'panel'},el('h3',{},'Styles'),table([['Style'],['Status'],['What it is']],x.styles.map(s=>[s.title||s.name,s.status==='stub'?'Idea only (not built)':'Active',s.description]))))]}
 function styleSection(s,d){const dims=s.variants&&Object.keys(s.variants).length;
@@ -439,6 +500,54 @@ function statsForm(v){const f=[['views','Views'],['avg_watch_pct','Watch %'],['l
   const ins=f.map(([k,l])=>el('input',{type:'number',min:0,step:k==='avg_watch_pct'?'0.1':'1',max:k==='avg_watch_pct'?100:null,value:v[k]??'',placeholder:l,title:l,'aria-label':l}));
   return el('div',{class:'row stats',style:'margin:0;flex-wrap:nowrap'},ins,el('button',{class:'btn',onclick:safe(async()=>{const d=Object.fromEntries(f.map(([k],i)=>[k,+ins[i].value]));
     if(ins.some(i=>i.value===''))throw Error('Fill in all six numbers.');await W(`experiments/${v.run_id}/stats`,d);S.exp=await W('experiments');draw();toast('Saved')})},'Save'))}
+
+// ---- video models: defaults, keys, side by side ----
+const took=s=>s<90?Math.round(s)+' s':Math.floor(s/60)+' min '+Math.round(s%60)+' s';
+function modelSelect(options,value,onchange){const known=options.some(o=>o.id===value);
+  return el('select',{'aria-label':'Video model',onchange},known?null:el('option',{value:'',selected:true},'Choose a model'),
+    options.map(o=>el('option',{value:o.id,selected:o.id===value,disabled:!!o.missing_key},o.label+(o.missing_key?' - needs '+o.missing_key:''))))}
+async function saveDefault(slot,model,resolution){if(!model)throw Error('Choose a model.');await W('models/default',{slot,model,resolution})}
+function settingsView(){const m=S.models;return[page('Settings','Which AI makes your video clips, and the keys the app uses for it.'),el('div',{class:'stack'},
+  m?el('section',{class:'panel'},el('h3',{},'Default video models'),el('p',{class:'muted',style:'margin:4px 0 0'},'Prices are for a 5-second clip. You can still choose another model for each clip before it is paid.'),
+    Object.entries(m.slots).map(([slot,d])=>{const sel=modelSelect(d.options,d.model),res=el('select',{style:'width:auto','aria-label':'Resolution'},m.resolutions.map(r=>el('option',{selected:r===d.resolution},r)));
+      return el('div',{style:'margin-top:16px'},el('b',{},d.label),d.audio?el('div',{class:'muted',style:'font-size:14px'},'With sound: the video model speaks the narrator, so only models that make sound are listed.'):null,
+        el('div',{class:'row',style:'margin-top:6px'},sel,res,el('button',{class:'btn go',onclick:safe(async()=>{await saveDefault(slot,sel.value,res.value);await load();draw();toast('Saved')})},'Save')))}),
+    el('p',{class:'muted'},'Stills only mode makes no AI clip. '+(m.updated?'Prices loaded '+new Date(m.updated*1000).toLocaleString('de-DE')+'. ':'Prices from the built-in table of 26 December 2026. ')+'They are loaded once a day.'),
+    el('div',{class:'row',style:'margin-top:0'},el('button',{class:'btn',onclick:safe(async()=>{await api('prices/refresh',{});await load();draw();toast('Prices loaded')})},'Load prices now'),el('button',{class:'btn',onclick:()=>go('compare')},'Compare models'))):null,
+  el('section',{class:'panel'},el('h3',{},'API keys'),el('p',{class:'muted',style:'margin:4px 0 0'},'Saved encrypted on the computer where this app runs. A key saved here is used at once and wins over .env. It is never shown again in full. The tests only read; they make nothing.'),
+    S.keys.map(keyRow)))]}
+function keyRow(k){const inp=el('input',{type:'password',autocomplete:'off',placeholder:k.masked||'Paste the key','aria-label':k.label+' key',style:'max-width:420px'}),say=el('span',{class:'muted',role:'status'});
+  return el('form',{style:'margin-top:18px',onsubmit:safe(async e=>{e.preventDefault();if(!inp.value.trim())throw Error('Paste the key first.');await api('keys/'+k.name,{value:inp.value});inp.value='';await load();draw();toast('Key saved')})},
+    el('b',{},k.label),' ',k.masked?el('span',{class:'tag good'},`${k.masked} ${k.source}`):el('span',{class:'tag'},'No key'),
+    k.problem?el('div',{class:'warn'},k.problem):null,
+    el('div',{class:'muted',style:'font-size:14px'},k.use+' ',k.links.flatMap(([t,u])=>[el('a',{href:u,target:'_blank',rel:'noopener'},t),' '])),
+    el('div',{class:'row',style:'margin-top:6px'},inp,el('button',{class:'btn go'},'Save'),
+      k.masked?el('button',{class:'btn',type:'button',onclick:async()=>{say.textContent='Testing…';try{say.textContent=(await api(`keys/${k.name}/test`,{})).message}catch(e){say.textContent=e.message}}},'Test key'):null,
+      k.source==='saved here'||k.problem?el('button',{class:'btn',type:'button',onclick:safe(async()=>{await api(`keys/${k.name}/remove`,{});await load();draw();toast('Key removed')})},'Remove'):null,say))}
+const C={picture:'',prompt:'',seconds:4,resolution:'720p',audio:false,models:[]};
+async function quoteCompare(){S.models=await W(`models?seconds=${C.seconds}&resolution=${C.resolution}&audio=${C.audio}`);C.models=C.models.filter(id=>S.models.options.some(o=>o.id===id&&!o.missing_key))}
+function compareView(){const m=S.models,chosen=m.options.filter(o=>C.models.includes(o.id)),total=chosen.reduce((a,o)=>a+o.cost,0);
+  const requote=safe(async()=>{await quoteCompare();draw()}),pick=id=>e=>{C.models=e.target.checked?[...C.models,id]:C.models.filter(x=>x!==id);if(C.models.length>3){C.models.pop();toast('At most three models.',true)}draw()};
+  return[page('Compare models','One picture and one motion text, made by two or three models. '+(m.free?'Free mode: you get placeholders and nothing is paid.':'Every clip is paid from the video budget.')),el('div',{class:'stack'},
+    el('section',{class:'panel'},
+      el('label',{},'Picture (it becomes the first frame)',el('input',{type:'file',accept:'image/*',onchange:safe(async e=>{const f=e.target.files[0];if(!f)return;C.picture=(await upload('compare/picture',f)).file;draw()})})),C.picture?el('img',{class:'shot',style:'max-height:220px',alt:'Chosen picture',src:src(C.picture)}):null,
+      el('label',{style:'margin-top:12px'},'Motion (English)',el('textarea',{rows:3,maxlength:2000,value:C.prompt,oninput:e=>C.prompt=e.target.value})),
+      el('div',{class:'row'},el('label',{class:'inline'},'Seconds needed',el('input',{type:'number',min:1,max:15,step:0.5,value:C.seconds,style:'width:80px',onchange:e=>{C.seconds=Math.min(15,Math.max(1,+e.target.value||4));requote()}})),
+        el('label',{class:'inline'},'Resolution',el('select',{style:'width:auto',onchange:e=>{C.resolution=e.target.value;requote()}},m.resolutions.map(r=>el('option',{selected:r===C.resolution},r)))),
+        el('label',{class:'inline'},el('input',{type:'checkbox',checked:C.audio,onchange:e=>{C.audio=e.target.checked;requote()}}),'With sound (as in single_take)')),
+      el('fieldset',{style:'border:0;padding:0;margin:14px 0 0'},el('legend',{},el('b',{},'Choose 2 or 3 models')),m.options.map(o=>el('label',{class:'inline',style:'margin-top:6px'},el('input',{type:'checkbox',checked:C.models.includes(o.id),disabled:!!o.missing_key,onchange:pick(o.id)}),o.label+(o.missing_key?' - needs '+o.missing_key:'')))),
+      el('p',{},el('b',{},`Together: ${money(total)}`),el('span',{class:'muted'},m.free?' (free mode: nothing is paid)':` of ${money(m.budget_left)} left in the video budget`)),
+      el('button',{class:'btn go',disabled:chosen.length<2||!C.picture,onclick:safe(async()=>{await W('compare',{picture:C.picture,prompt:C.prompt,seconds:C.seconds,resolution:C.resolution,audio:C.audio,models:C.models,shown_cost:total});await load();draw();followCompare()})},m.free?'Make placeholders':`Make ${chosen.length} clips for about ${money(total)}`)),
+    S.cmp.map(comparison))]}
+function comparison(c){return el('section',{class:'panel'},el('h3',{},when(c.created)+(c.audio?', with sound':'')),el('p',{class:'quote'},c.prompt),el('div',{class:'board'},c.results.map((r,i)=>{
+  const o=r.offer,slot=el('select',{style:'width:auto','aria-label':'Where to use this model'},Object.entries(S.models.slots).filter(([,d])=>!d.audio||d.options.some(x=>x.id===o.id)).sort(([,a],[,b])=>c.audio?b.audio-a.audio:a.audio-b.audio).map(([k,d])=>el('option',{value:k},d.label)));
+  return el('div',{class:'item'},el('b',{},o.name),r.status==='running'?el('p',{class:'muted'},'Being made…'):null,r.file?shot(r.file):null,r.error?el('span',{class:'badge bad'},r.error):null,
+    r.status==='done'?el('p',{class:'muted'},`${money(r.cost)}${r.estimated?' (estimate)':''} for ${o.seconds} s in ${o.resolution}, made in ${took(r.took)}`):el('p',{class:'muted'},`About ${money(o.cost)} for ${o.seconds} s in ${o.resolution}`),
+    r.status==='failed'?el('button',{class:'btn',onclick:safe(async()=>{await W(`compare/${c.id}/${i}/retry`,{});await load();draw();followCompare()})},'Try again'):null,
+    r.status==='done'?el('div',{class:'row'},slot,el('button',{class:'btn',onclick:safe(async()=>{await saveDefault(slot.value,o.id,o.resolution);S.models=await W('models');await quoteCompare();toast('This model is now the default')})},'Use this model as default')):null)})))}
+let watching=false;
+async function followCompare(){if(watching)return;watching=true;try{while(S.tab==='compare'&&S.cmp.some(c=>c.results.some(r=>r.status==='running'))){await new Promise(r=>setTimeout(r,2000));
+  if(S.tab!=='compare')break;const now=(await W('compare')).comparisons;if(JSON.stringify(now)!==JSON.stringify(S.cmp)){S.cmp=now;draw()}}}catch(e){toast(e.message,true)}finally{watching=false}}
 
 // ---- system: where it runs and what it uses ----
 const ago=s=>s<90?s+' seconds':s<5400?Math.round(s/60)+' minutes':s<172800?Math.round(s/3600)+' hours':Math.round(s/86400)+' days';
@@ -454,14 +563,16 @@ function systemView(){const h=S.sys.host,all=S.sys.workspaces,bs=all.flatMap(w=>
       'What happens at a limit':'The bot stops before the next paid step and tells you. Nothing is paid without your approval of the idea.'})),
     el('section',{class:'panel'},el('h3',{},'Where it runs'),dl({'Computer':h.name+' ('+h.system+')','Address':h.address,'Who can open it':h.private?'Only this computer. No password needed.':'Anyone with the password',
       'When it works':h.private?'While the Bot Control window is open and this PC is awake':'While this server is running','Running for':ago(h.uptime),'Memory':h.memory_mb+' MB','Free disk space':h.disk_free_gb+' GB','Folder':h.folder,'Python':h.python})),
-    el('section',{class:'panel'},el('h3',{},'AI'),dl({'Writing':h.model||'Prepared samples. No key, so no AI is used.','Pictures':h.live_media?h.image_model+' (Google, paid per use)':'No Google key','Video':h.live_media?h.video_model+' (Google, paid per use)':'No Google key','Cost this month':money(all.flatMap(w=>w.bots).reduce((a,b)=>a+b.stats.cost,0))+' (estimate)'})),
+    el('section',{class:'panel'},el('h3',{},'AI'),dl({'Writing':h.model||'Prepared samples. No key, so no AI is used.','Pictures':h.live_media?h.image_model+' (Google, paid per use)':'No Google key','Video':h.live_media?'Chosen per style and clip, see Settings (paid per use)':'No Google key','Cost this month':money(all.flatMap(w=>w.bots).reduce((a,b)=>a+b.stats.cost,0))+' (estimate)'})),
     el('section',{class:'panel'},el('h3',{},'Bots'),table([['Bot'],['Workspace'],['Status'],['Runs today','n'],['Tokens this month','n'],['Cost this month','n']],all.flatMap(w=>w.bots.map(b=>
       [b.name,w.name,botState(b),`${b.stats.runs_today} of ${b.settings.daily_runs}`,b.stats.tokens.toLocaleString('en'),`${money(b.stats.cost)} of ${money(b.settings.budget)}`])))),
-    el('section',{class:'panel'},el('h3',{},'Data'),el('p',{class:'muted',style:'margin:4px 0 0'},'Each workspace has its own file in the data folder. Back up that folder.'),
+    el('section',{class:'panel'},el('h3',{},'Data'),el('p',{class:'muted',style:'margin:4px 0 0'},'Each workspace has its own file in the data folder. Back up that folder, but leave out keys.env: it holds your encrypted keys. Type the keys again instead.'),
       table([['Workspace'],['File'],['Size','n']],all.map(w=>[w.name,'data/'+w.file,w.size_kb+' KB']))))]}
-$('#ws').addEventListener('change',e=>{const v=e.target.value;if(v)go(['system','products','catalog','experiments'].includes(S.tab)?'map':S.tab,{ws:v,bot:'manager',run:null,node:null});else{S.tab='newws';draw();e.target.value=S.ws}});
+$('#ws').addEventListener('change',e=>{const v=e.target.value;if(v)go(['system','products','catalog','music','experiments','compare','settings'].includes(S.tab)?'map':S.tab,{ws:v,bot:'manager',run:null,node:null});else{S.tab='newws';draw();e.target.value=S.ws}});
 setInterval(async()=>{if(S.tab!=='map'||document.hidden||$('#main').contains(document.activeElement)&&document.activeElement.matches('input'))return;
   const before=JSON.stringify(S.data);try{await load()}catch{return}if(S.tab==='map'&&JSON.stringify(S.data)!==before)draw()},2000);
+// The editor comes back to the video it was opened from.
+const from=new URLSearchParams(location.search);if(from.get('video')){Object.assign(S,{tab:'videos',ws:from.get('ws'),vid:+from.get('video')});history.replaceState(null,'','/')}
 load().then(draw).catch(e=>toast(e.message,true));
 </script>
 </body>

@@ -107,7 +107,7 @@ def test_paid_way_counts_cost_and_respects_budget(client, monkeypatch, tmp_path,
     assert calls[-2]["input"][0]["text"].endswith(" F2") and r["ctx"]["pictures"]["front"]["prompt"] == "F2"
     decide(client, r["id"])
     r = wait(client, r["id"])
-    assert calls[-1]["response_format"] == {"type": "video", "aspect_ratio": "9:16", "resolution": "720p", "duration": "8s"}
+    assert calls[-1]["response_format"] == {"type": "video", "aspect_ratio": "9:16", "resolution": "720p", "duration": "4s"}  # as long as the spoken line
     spoken = calls[-1]["input"][1]["text"]
     lang = store().profile().get("language") or "Deutsch"
     assert f"strictly in {lang}" in json.dumps(calls[0], ensure_ascii=False)  # one language for everything viewers see

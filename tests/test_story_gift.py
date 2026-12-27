@@ -96,7 +96,7 @@ def test_dry_run_builds_the_example_video(client, monkeypatch):
     r = settle(client, rid)
     assert waiting(r) == "ok_clips" and [b["id"] for b in r["steps"]["ok_clips"]["output"]["board"]] == ["S6"]
     decide(client, rid, code=409)
-    act(client, rid, "S6", "clip_set", clip_in=0.8, mute=True)
+    act(client, rid, "S6", "clip_set", clip_in=0.8)
     r = act(client, rid, "S6", "approve", what="clip", approved=True)
     assert r["ctx"]["scenes"]["S6"]["clip_in"] == 0.8 and r["ctx"]["scenes"]["S6"]["clip_ok"]
     decide(client, rid)
@@ -331,7 +331,7 @@ def test_budget_guard_stops_before_paying_and_offers_cheaper(client, monkeypatch
     monkeypatch.setattr(config, "GEMINI_API_KEY", "g")
     post(client, f"ws/{E}/video-settings", {"budget": 0.5, "cost_mode": "lean"})
     with pytest.raises(flows.Blocked, match="stills_only"):
-        recipe.guard(t, {"cost_mode": "lean"}, "1 AI clip(s)", config.CALL_PRICES["clip"])
+        recipe.guard(t, {"cost_mode": "lean"}, "1 AI clip(s)", 0.556)
     recipe.guard(t, {"cost_mode": "lean"}, "the scene pictures", 0.3)
     store().add_usage(1, "story_gift", "m", 0, 0, 0.45, "image", "story_gift")
     with pytest.raises(flows.Blocked, match="video budget"):

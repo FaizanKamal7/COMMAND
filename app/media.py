@@ -3,14 +3,16 @@ import asyncio
 import base64
 import io
 import re
+import secrets
 import subprocess
+import tempfile
 from pathlib import Path
 
 import httpx
 import imageio_ffmpeg
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
-from . import config
+from . import config, prices, providers
 
 API = "https://generativelanguage.googleapis.com/v1beta"
 SIZE = (720, 1280)
@@ -71,13 +73,37 @@ async def create_image(prompt: str, photos: list[Path]) -> bytes:
     return (await _interact(body, "image"))[0]
 
 
-async def create_video(image: Path, prompt: str, seconds: int, resolution: str) -> tuple[bytes, float]:
+async def _gemini_video(image: Path, prompt: str, seconds: int, resolution: str) -> tuple[bytes, float]:
     body = {"model": config.VIDEO_MODEL, "input": [_image_part(image), {"type": "text", "text": "<FIRST_FRAME> " + prompt}],
             "generation_config": {"video_config": {"task": "image_to_video"}},
             "response_format": {"type": "video", "aspect_ratio": "9:16", "resolution": resolution, "duration": f"{seconds}s"}}
     data, usage = await _interact(body, "video")
     tokens = usage.get("total_output_tokens")
-    return data, tokens * VIDEO_PRICE if tokens else video_price(seconds, resolution)
+    return data, tokens * VIDEO_PRICE if tokens else None
+
+
+async def create_video(image: Path, prompt: str, seconds: int, resolution: str, model: str, *, audio: bool = False,
+                       job: dict | None = None, note=lambda **_: None) -> tuple[bytes, float | None]:
+    """Turn a picture into a 9:16 clip with the chosen model (prices.py). Returns the video and its real cost; None if the service
+    does not say what it cost. Without audio, sound that a model adds anyway is removed.
+    Do not call this directly: flows.Tools.video() also checks the budget, books the cost and picks up unfinished jobs."""
+    m = prices.model(model, audio)
+    if m["provider"] == "gemini":
+        data, cost = await _gemini_video(image, prompt, seconds, resolution)
+    else:
+        make = {"openrouter": providers.openrouter, "fal": providers.fal}[m["provider"]]
+        data, cost = await make(image, prompt, seconds, resolution, m, audio, job or {"key": secrets.token_hex(16)}, note)
+    return data if audio else await asyncio.to_thread(without_sound, data), cost
+
+
+def without_sound(data: bytes) -> bytes:
+    with tempfile.TemporaryDirectory() as folder:
+        source, out = Path(folder) / "in.mp4", Path(folder) / "out.mp4"
+        source.write_bytes(data)
+        if not probe(source)[1]:
+            return data
+        _ffmpeg("-y", "-i", str(source), "-map", "0:v", "-c", "copy", "-movflags", "+faststart", str(out))
+        return out.read_bytes()
 
 
 # ---- pictures on this computer ----
@@ -116,11 +142,15 @@ def _ffmpeg(*args: str) -> str:
     return run.stderr
 
 
+def describe(path: Path) -> str:
+    """What ffmpeg says about a file: length, picture, sound."""
+    return subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-hide_banner", "-nostdin", "-i", str(path)], capture_output=True, text=True,
+                          encoding="utf-8", errors="replace", timeout=60, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stderr
+
+
 def probe(path: Path) -> tuple[float, bool]:
     """Returns (seconds, has sound). Raises ValueError if the file is not a video."""
-    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-    text = subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-hide_banner", "-nostdin", "-i", str(path)], capture_output=True,
-                          text=True, encoding="utf-8", errors="replace", timeout=60, creationflags=flags).stderr
+    text = describe(path)
     found = re.search(r"Duration: (\d+):(\d+):([\d.]+)", text)
     if not found or "Video:" not in text:
         raise ValueError("This file is not a video the app can read. Use MP4.")

@@ -10,20 +10,24 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, Field
 
-from . import ai, bots, config, flows, host, media
+from . import ai, bots, compare, config, flows, host, keys, media, music_api, prices, video_api
 
 STATIC = Path(__file__).parent / "static"
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    keys.apply()
     bots.load()
-    clock = asyncio.create_task(flows.repeat_forever())
+    clocks = [asyncio.create_task(flows.repeat_forever()), asyncio.create_task(prices.keep_fresh())]
     yield
-    clock.cancel()
+    for clock in clocks:
+        clock.cancel()
 
 
 app = FastAPI(title="Bot Control", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+app.include_router(video_api.router)
+app.include_router(music_api.router)
 
 
 def _password_ok(request: Request) -> bool:
@@ -49,7 +53,8 @@ async def guard(request: Request, call_next):
     if request.method != "GET" and request.headers.get("x-app") != "1":
         return JSONResponse({"detail": "Missing X-App header."}, 403)
     response = await call_next(request)
-    response.headers.update({"X-Frame-Options": "DENY", "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store"})
+    response.headers.update({"X-Frame-Options": "DENY", "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store",
+                             **video_api.headers(request.url.path)})
     return response
 
 
@@ -160,6 +165,26 @@ class VideoSettings(BaseModel):
     cost_mode: str = Field(pattern="^(full|lean|stills_only)$")
 
 
+class ModelChoice(BaseModel):
+    slot: str = Field(pattern="^[a-z_]{2,40}$")
+    model: str = Field(min_length=3, max_length=100)
+    resolution: str = Field(pattern="^[0-9]{1,4}[pK]$")
+
+
+class Comparison(BaseModel):
+    picture: str = Field(pattern=r"^run\d+-[0-9a-f]{8}\.jpg$")
+    prompt: str = Field(min_length=5, max_length=2000)
+    models: list[str] = Field(min_length=2, max_length=3)
+    seconds: float = Field(ge=1, le=15)
+    resolution: str = Field(pattern="^[0-9]{1,4}[pK]$")
+    audio: bool = False
+    shown_cost: float = Field(ge=0)
+
+
+class KeyValue(BaseModel):
+    value: str = Field(min_length=1, max_length=500)
+
+
 class Product(BaseModel):
     sku: str = Field(pattern=r"^[A-Za-z0-9_-]{1,40}$")
     name: str = Field(min_length=2, max_length=80)
@@ -228,7 +253,7 @@ def state(ws: str):
             "profile": w.store.profile(), "photos": [p.name for p in w.store.photos()],
             "runs": [{k: r[k] for k in ("id", "bot", "title", "status", "parent", "created")} for r in w.store.runs()],
             "waiting": [{**r, "busy": flows.busy(w, r["id"])} for r in w.store.runs("waiting", 100)],
-            "outbox": w.store.outbox(), "dry_run": not config.live_media()}
+            "outbox": [{**o, "with_music": music_api.without_music(w, o)} for o in w.store.outbox()], "dry_run": not config.live_media()}
 
 
 @app.get("/api/ws/{ws}/history")
@@ -437,7 +462,7 @@ def remove_photo(ws: str, name: str):
 
 @app.get("/api/ws/{ws}/files/{name:path}")
 def get_file(ws: str, name: str):
-    if (not re.fullmatch(r"(photos/|catalog/[a-z0-9_]{2,40}/)?[a-z0-9_-]+\.(jpg|mp4|wav)", name)
+    if (not re.fullmatch(r"(photos/|catalog/[a-z0-9_]{2,40}/|music/[a-z]{3,12}-[0-9a-f]{8}/)?[a-z0-9_-]+\.(jpg|mp4|wav)", name)
             or not (path := space(ws).store.files / name).is_file()):
         raise LookupError("File not found.")
     return FileResponse(path)
@@ -661,6 +686,11 @@ def get_experiments(ws: str):
         modes = style.spec.get("cost_modes", {})
         mode = style.spec.get("default_cost_mode") if b["style"] == "single_take" else settings.get("cost_mode", style.spec.get("default_cost_mode"))
         est = modes.get(mode, {}).get("estimate", 0)
+        if b.get("estimate") and mode in modes:
+            try:
+                est = b["estimate"](flows.Tools(w, b, 0), mode)
+            except ValueError:  # the chosen model is not offered any more; the Settings page says so
+                pass
         runs_month = 30 / every if every else 0
         projected += runs_month * est
         history = w.store.videos(style.name)
@@ -691,3 +721,115 @@ def save_video_settings(ws: str, body: VideoSettings):
     w, _ = styled(ws)
     w.store.save_settings("_video", body.model_dump())
     return {"ok": True}
+
+
+# ---- video models: prices, defaults, comparisons ----
+def slots(w) -> dict[str, dict]:
+    """Where a default model can be set: single_take (needs sound) and every cost mode with AI clips."""
+    out = {}
+    for b in w.bots():
+        for slot in b.get("model_slots", []):
+            out[slot] = {"label": "Video maker (single_take)" if slot == "single_take" else f"{b['name']}, {slot} mode", "audio": slot == "single_take",
+                         **flows.video_choice(w, slot)}
+    return out
+
+
+@app.get("/api/ws/{ws}/models")
+def get_models(ws: str, seconds: float = 5, resolution: str = "720p", audio: bool = False):
+    """Every model with its price for a clip like this, and your defaults."""
+    w, _ = styled(ws)
+    if not 0 < seconds <= 30 or resolution not in prices.ORDER:
+        raise HTTPException(422, "Choose 1 to 30 seconds and a known resolution.")
+    return {"options": prices.options(seconds, resolution, audio), "updated": prices.updated(), "free": config.free_video(),
+            "slots": {k: {**v, "options": prices.options(seconds, v["resolution"], v["audio"])} for k, v in slots(w).items()},
+            "resolutions": [r for r in prices.ORDER if any(r in m["resolutions"] for m in prices.models())],
+            "budget_left": round(story_tools(w).video_budget_left(), 4)}
+
+
+@app.post("/api/ws/{ws}/models/default")
+def set_default_model(ws: str, body: ModelChoice):
+    w, _ = styled(ws)
+    slot = slots(w).get(body.slot)
+    if not slot:
+        raise LookupError("Unknown place for a default model.")
+    try:
+        m = prices.model(body.model, slot["audio"])
+    except ValueError as err:
+        raise HTTPException(409, str(err) + (" This style needs a model that makes sound." if slot["audio"] else ""))
+    if body.resolution not in prices.ORDER:
+        raise HTTPException(422, "Unknown resolution.")
+    w.store.save_settings("_models", {**w.store.settings("_models"), body.slot: {"model": m["id"], "resolution": body.resolution}})
+    return {"ok": True}
+
+
+@app.post("/api/prices/refresh")
+async def refresh_prices():
+    try:
+        await prices.refresh()
+    except ValueError as err:
+        raise HTTPException(409, str(err))
+    return {"updated": prices.updated()}
+
+
+@app.get("/api/ws/{ws}/compare")
+def get_comparisons(ws: str):
+    return {"comparisons": compare.listing(styled(ws)[0])}
+
+
+@app.post("/api/ws/{ws}/compare/picture")
+async def compare_picture(ws: str, request: Request):
+    w, _ = styled(ws)
+    name = f"run0-{secrets.token_hex(4)}.jpg"
+    try:
+        await asyncio.to_thread(media.clean_photo, await receive(request, 20), w.store.files / name)
+    except ValueError as err:
+        raise HTTPException(422, str(err))
+    return {"file": name}
+
+
+@app.post("/api/ws/{ws}/compare")
+async def start_comparison(ws: str, body: Comparison):
+    w, _ = styled(ws)
+    try:
+        return {"id": compare.start(w, story_tools(w), body.model_dump())}
+    except (ValueError, flows.Blocked) as err:
+        raise HTTPException(409, str(err))
+
+
+@app.post("/api/ws/{ws}/compare/{cid}/{index}/retry")
+async def retry_comparison(ws: str, cid: int, index: int):
+    w, _ = styled(ws)
+    try:
+        compare.retry(w, story_tools(w), cid, index)
+    except ValueError as err:
+        raise HTTPException(409, str(err))
+    return {"ok": True}
+
+
+# ---- keys: saved encrypted, never sent back ----
+@app.get("/api/keys")
+def get_keys():
+    return {"keys": keys.public()}
+
+
+@app.post("/api/keys/{name}")
+def save_key(name: str, body: KeyValue):
+    try:
+        keys.save(name, body.value)
+    except ValueError as err:
+        raise HTTPException(409, str(err))
+    return {"ok": True}
+
+
+@app.post("/api/keys/{name}/remove")
+def remove_key(name: str):
+    keys.remove(name)
+    return {"ok": True}
+
+
+@app.post("/api/keys/{name}/test")
+async def test_key(name: str):
+    try:
+        return {"message": await keys.test(name)}
+    except ValueError as err:
+        raise HTTPException(409, str(err))

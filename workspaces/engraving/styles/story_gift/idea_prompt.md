@@ -40,6 +40,8 @@ IMAGE PROMPTS (field "image_prompt", English, 40-80 words)
 MOTION (field "motion", English, only for clip scenes): 1-2 sentences, one simple camera move, what the person does. No speech, no text. The engraving is never shown in a clip.
 ZOOM (field "zoom", only for still scenes): in, out, pan_left or pan_right.
 
+MUSIC (field "music_mood"): the mood of the quiet background music, one of warm, romantic, funny, cosy, uplifting, christmas. Use christmas only for the occasion weihnachten. Only this one word: never name a song or an artist.
+
 CAPTION (field "caption", German): one question or thought for the TikTok post, then 3 hashtags.
 
 VARIETY: never reuse an engraving, a hook sentence or a story situation from the list "do_not_reuse".
@@ -50,4 +52,4 @@ Answer with exactly this JSON shape:
 {"title": "max 6 words", "angle": "...", "hook_type": "...", "engraving_tone": "...", "occasion": "...", "cast_id": "...", "product_id": "...",
  "engraving": {"line1": "...", "line2": "..."}, "hook_text": "...",
  "scenes": [{"id": "S1", "role": "hook", "type": "clip or still", "image_prompt": "...", "motion": "only for clips", "zoom": "only for stills", "vo": "..."}, ... S2 to S7 ...],
- "caption": "..."}
+ "music_mood": "...", "caption": "..."}

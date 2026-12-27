@@ -62,13 +62,17 @@ voice:
     Speak German in a warm, natural, conversational way, like a young woman telling a friend a funny story.
     Relaxed and personal, not an announcer, not advertising.
 
-audio: {lufs: -14, ambient_db: -20}
+# AI clips are made without sound. ambience_db: level of the room sound from data/files/<workspace>/sfx/ambience/ (no file: no
+# room sound); ambience_duck_db: how much quieter it gets while someone speaks. ambient_db: sound inside a clip, not used here.
+audio: {lufs: -14, ambient_db: -20, ambience_db: -30, ambience_duck_db: -6}
+# default_in: where a clip starts, in seconds. This is also the spare time that is bought on top of the scene.
 clip: {default_in: 0.5}
 
-# Estimated cost of one video, US dollars (idea, 7 pictures, checks, voice, clips).
+# Estimated cost of one video without its AI clips, US dollars (idea, 7 pictures, checks, voice). The app adds the clips at
+# the price of the chosen video model.
 cost_modes:
-  full: {label: "Full: S1 and S6 are AI clips", estimate: 1.45}
-  lean: {label: "Lean: only S6 is an AI clip", estimate: 0.89}
+  full: {label: "Full: S1 and S6 are AI clips", estimate: 0.33}
+  lean: {label: "Lean: only S6 is an AI clip", estimate: 0.33}
   stills_only: {label: "Stills only: moving pictures, no AI clip", estimate: 0.33}
 default_cost_mode: lean
 

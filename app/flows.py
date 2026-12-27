@@ -1,10 +1,12 @@
 """Runs the bots. A bot only gets the Tools object, and Tools checks its permissions on every call."""
 import asyncio
+import hashlib
 import logging
 import secrets
+import time
 from pathlib import Path
 
-from . import ai, bots, config
+from . import ai, bots, config, dryrun, media, prices, providers, timeline
 
 log = logging.getLogger("flows")
 
@@ -16,6 +18,12 @@ class Blocked(Exception):
 def video_settings(ws: "bots.Workspace") -> dict:
     """The one budget and schedule that all video styles of a workspace share."""
     return {"budget": config.VIDEO_MONTHLY_BUDGET_USD, **ws.store.settings("_video")}
+
+
+def video_choice(ws: "bots.Workspace", slot: str) -> dict:
+    """The model and resolution you chose on the Settings page. slot: single_take, or a cost mode of the story videos."""
+    saved = ws.store.settings("_models").get(slot, {})
+    return {"model": saved.get("model") or prices.default_id(), "resolution": saved.get("resolution") or config.CLIP_RESOLUTION}
 
 
 class Tools:
@@ -69,7 +77,11 @@ class Tools:
                               "Raise the video budget on the Experiments page, choose a cheaper cost mode, or wait until next month.")
 
     def video_budget_left(self) -> float:
-        return video_settings(self._ws)["budget"] - self._ws.store.video_spent()
+        """Clips that were sent but not booked yet count too."""
+        return video_settings(self._ws)["budget"] - self._ws.store.video_spent() - self._ws.store.video_pending()
+
+    def video_choice(self, slot: str) -> dict:
+        return video_choice(self._ws, slot)
 
     def video_settings(self) -> dict:
         return video_settings(self._ws)
@@ -82,8 +94,65 @@ class Tools:
         self._need("media")
         self._budget(price)
 
-    def spent(self, model: str, price: float, kind: str = "", scene: str = "", tokens_in: int = 0, tokens_out: int = 0) -> None:
-        self._ws.store.add_usage(self._run, self._bot["id"], model, tokens_in, tokens_out, price, kind, self.style, scene)
+    def spent(self, model: str, price: float, kind: str = "", scene: str = "", tokens_in: int = 0, tokens_out: int = 0,
+              estimated: bool = False) -> None:
+        self._ws.store.add_usage(self._run, self._bot["id"], model, tokens_in, tokens_out, price, kind, self.style, scene, estimated)
+
+    @staticmethod
+    def _asked(image: Path, prompt: str, offer: dict, audio: bool) -> str:
+        """A fingerprint of one clip request, to recognise a job that was already sent."""
+        text = f"{offer['seconds']}|{offer['resolution']}|{audio}|{prompt}|"
+        return hashlib.sha256(text.encode() + image.read_bytes()).hexdigest()
+
+    def video_sent(self, image: Path, prompt: str, offer: dict, *, audio: bool = False, scene: str = "") -> bool:
+        """True if exactly this clip was already sent and is still being made, so it costs nothing more."""
+        return bool(self._ws.store.open_job(self._run, scene, offer["id"], self._asked(image, prompt, offer, audio)))
+
+    async def video(self, image: Path, prompt: str, offer: dict, out: Path, *, audio: bool = False, scene: str = "",
+                    kind: str = "clip", free: bool = False) -> dict:
+        """Make one clip and write it to out. offer: a price from prices.quote(). Checks the budget first, books the real cost
+        (or the estimate, if the service names none) and goes on with a job that was already sent.
+        free: only a placeholder. Returns {"cost", "estimated", "took"} (took: seconds)."""
+        self._need("media")
+        begin, store = time.monotonic(), self._ws.store
+        if free or config.free_video():
+            await asyncio.to_thread(dryrun.silent_clip, image, out, offer["seconds"], audio)
+            return {"cost": 0.0, "estimated": False, "took": round(time.monotonic() - begin, 1)}
+        if offer["missing_key"]:
+            raise Blocked(f"{offer['name']} needs the key {offer['missing_key']}. Add it on the Settings page or choose another model.")
+        asked = self._asked(image, prompt, offer, audio)
+        job, bill = store.open_job(self._run, scene, offer["id"], asked), {}
+        if not job:
+            self.can_spend(offer["cost"])
+            job = {"key": secrets.token_hex(16), "ref": "", "booked": 0}
+            store.add_job(job["key"], self._run, scene, offer["id"], asked, offer["cost"])
+
+        def book(cost: float | None) -> None:
+            bill.update(cost=offer["cost"] if cost is None else float(cost), estimated=cost is None)
+            if not job["booked"]:  # a clip is booked once, even if it is downloaded in a second try
+                job["booked"] = 1
+                self.spent(offer["id"], bill["cost"], kind, scene, estimated=bill["estimated"])
+                store.update_job(job["key"], booked=1)
+
+        def note(ref: str = "", **price) -> None:
+            if ref:
+                store.update_job(job["key"], ref=ref)
+            if "cost" in price:
+                book(price["cost"])
+
+        try:
+            data, cost = await media.create_video(image, prompt, offer["seconds"], offer["resolution"], offer["id"], audio=audio,
+                                                  job=job, note=note)
+        except providers.Later:
+            raise
+        except Exception:
+            store.update_job(job["key"], status="failed")
+            raise
+        if not bill:
+            book(cost)
+        out.write_bytes(data)
+        store.update_job(job["key"], status="done")
+        return {**bill, "took": round(time.monotonic() - begin, 1)}
 
     def new_file(self, kind: str) -> tuple[str, Path]:
         self._need("media")
@@ -98,6 +167,11 @@ class Tools:
         """Put a picture or video in the history, with the prompt that made it, so you can rate it later."""
         self._need("media")
         self._ws.store.add_media(name, self._run, self._bot["id"], kind, prompt, cost, self.style, role)
+
+    def save_timeline(self, tl: dict, video: str) -> int:
+        """Keep the timeline a finished video was made from, so it can be opened in the browser editor."""
+        self._need("media")
+        return timeline.save(self._ws.store.files / "videos" / str(self._run), tl, {"source": "app", "video": video})
 
     def lessons(self, role: str | None = None) -> dict[str, list[str]]:
         """What you taught this style through feedback, by area: story, picture, video. With a role (a scene such as

@@ -26,6 +26,11 @@ OPENROUTER_MODEL = os.getenv("OPENROUTER_MODEL") or "anthropic/claude-sonnet-5.5
 ANTHROPIC_API_KEY = secret("ANTHROPIC_API_KEY")
 CLAUDE_MODEL = os.getenv("CLAUDE_MODEL") or "claude-sonnet-5-5"
 GEMINI_API_KEY = secret("GEMINI_API_KEY")
+# These three can also be typed on the Settings page (keys.py). A key saved there wins and works without a restart,
+# so always read them as config.NAME at the moment of the call.
+OPENROUTER_API_KEY = secret("OPENROUTER_API_KEY")
+FAL_KEY = secret("FAL_KEY")
+ACE_MUSIC_API_KEY = secret("ACE_MUSIC_API_KEY")
 GEMINI_TEXT_MODEL = os.getenv("GEMINI_TEXT_MODEL") or "gemini-3.8-flash"
 # Which AI writes the texts first: "claude" or "gemini". The other one is the backup if the first one fails.
 TEXT_AI = (os.getenv("TEXT_AI") or "claude").strip().lower()
@@ -64,9 +69,11 @@ TTS_VOICE = os.getenv("TTS_VOICE") or "Aoede"
 TTS_STYLE_MODE = os.getenv("TTS_STYLE_MODE") or "none"
 # The most reference pictures the picture model accepts in one call.
 IMAGE_MAX_REFS = int(os.getenv("IMAGE_MAX_REFS") or "6")
-# Length of one AI clip in seconds. 8 s at 720p is what the price estimates below assume.
-CLIP_SECONDS = int(os.getenv("CLIP_SECONDS") or "8")
+# Resolution of the AI clips until you choose another one on the Settings page.
 CLIP_RESOLUTION = os.getenv("CLIP_RESOLUTION") or "720p"
+# Seconds between two looks at a clip that is being made, and how long to keep looking before the run stops (it can go on later).
+VIDEO_POLL = float(os.getenv("VIDEO_POLL") or "10")
+VIDEO_WAIT = float(os.getenv("VIDEO_WAIT") or "900")
 # One shared monthly budget for every video style (US dollars).
 VIDEO_MONTHLY_BUDGET_USD = float(os.getenv("VIDEO_MONTHLY_BUDGET_USD") or "5.50")
 
@@ -77,13 +84,59 @@ CALL_PRICES = {
     "image": float(os.getenv("PRICE_IMAGE") or "0.0336"),
     "vision": float(os.getenv("PRICE_VISION") or "0.01"),
     "tts": float(os.getenv("PRICE_TTS") or "0.002"),
-    "clip": float(os.getenv("PRICE_CLIP") or "0.556"),
 }
+
+
+# ---- video models (prices.py) ----
+def _model(name, durations, resolutions, skus, switch=True):
+    """The fields of OpenRouter's model list that the app uses. switch: the model can be told to make no sound."""
+    return {"name": name, "supported_durations": list(durations), "supported_resolutions": resolutions, "generate_audio": True,
+            "supported_aspect_ratios": ["9:16"], "supported_frame_images": ["first_frame"], "pricing_skus": skus,
+            "audio_switch": switch}
+
+
+# The OpenRouter models to offer, with the prices of 26 December 2026. The app loads fresh prices once a day from
+# https://openrouter.ai/api/v1/videos/models ; this table is used only while that list has never been loaded.
+VIDEO_MODELS = {
+    "bytedance/seedance-2.0-fast": _model("Seedance 2.0 Fast", range(4, 16), ["480p", "720p"], {
+        "video_tokens": "0.0000056", "video_tokens_without_audio": "0.0000056"}),
+    "bytedance/seedance-2.0": _model("Seedance 2.0", range(4, 16), ["480p", "720p", "1080p", "4K"], {
+        "video_tokens": "0.000007", "video_tokens_without_audio": "0.000007", "video_tokens_1080p": "0.0000077",
+        "video_tokens_4k": "0.000004"}),
+    "bytedance/seedance-2.5-flash": _model("Seedance 2.5 Flash", range(4, 31), ["480p", "720p"], {
+        "video_tokens": "0.000007", "video_tokens_without_audio": "0.000007"}),
+    "google/veo-3.1-lite": _model("Veo 3.1 Lite", (4, 6, 8), ["720p", "1080p"], {
+        "duration_seconds_with_audio": "0.08", "duration_seconds_without_audio": "0.05",
+        "duration_seconds_with_audio_720p": "0.05", "duration_seconds_without_audio_720p": "0.03"}),
+    "google/veo-3.1-fast": _model("Veo 3.1 Fast", (4, 6, 8), ["720p", "1080p", "4K"], {
+        "duration_seconds_with_audio": "0.12", "duration_seconds_without_audio": "0.10",
+        "duration_seconds_with_audio_720p": "0.10", "duration_seconds_without_audio_720p": "0.08",
+        "duration_seconds_with_audio_4k": "0.30", "duration_seconds_without_audio_4k": "0.25"}),
+    "google/veo-3.1": _model("Veo 3.1", (4, 6, 8), ["720p", "1080p", "4K"], {
+        "duration_seconds_with_audio": "0.40", "duration_seconds_without_audio": "0.20",
+        "duration_seconds_with_audio_4k": "0.60", "duration_seconds_without_audio_4k": "0.40"}),
+    "alibaba/wan-3.0": _model("Wan 3.0", range(2, 31), ["480p", "720p", "1080p"], {
+        "duration_seconds_480p": "0.05", "duration_seconds_720p": "0.1", "duration_seconds_1080p": "0.2"}),
+    "google/gemini-omni-1.2-flash": _model("Gemini Omni 1.2 Flash", range(3, 16), ["360p", "720p", "1080p", "4K"], {
+        "duration_seconds_with_audio": "0.104256", "duration_seconds_with_audio_360p": "0.023172",
+        "duration_seconds_with_audio_720p": "0.069504", "duration_seconds_with_audio_4k": "0.208512"}, switch=False),
+    "x-ai/grok-imagine-video-1.5-lite": _model("Grok Imagine 1.5 Lite", range(1, 16), ["480p", "720p", "1080p"], {
+        "cents_per_image_input": "1", "cents_per_video_output_second_480p": "2", "cents_per_video_output_second_720p": "3",
+        "cents_per_video_output_second_1080p": "14"}),
+}
+# fal.ai, only offered with FAL_KEY. fal's own pages name two prices for 1080p ($0.04 and $0.06); this is the higher one.
+FAL_MODEL = "fal-ai/ltx-2.3/image-to-video/fast"
+FAL_PRICES = {"1080p": 0.06, "1440p": 0.12, "2160p": 0.24}  # per second
 
 
 def live_media() -> bool:
     """True if pictures, clips and voices really come from Google. False in dry run or without a key."""
     return bool(GEMINI_API_KEY) and not DRY_RUN
+
+
+def free_video() -> bool:
+    """True if no clip may cost money: dry run, or no key of any video service."""
+    return DRY_RUN or not (GEMINI_API_KEY or OPENROUTER_API_KEY or FAL_KEY)
 
 
 def text_models() -> list[tuple[str, str]]:

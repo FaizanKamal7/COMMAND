@@ -29,11 +29,11 @@ def scene_picture(scene_id: str, role: str, out: Path, engraving: list[str] | No
     im.save(out, "JPEG", quality=88)
 
 
-def silent_clip(picture: Path, out: Path, seconds: int = 8) -> None:
-    """An 8-second 720p clip made from the scene picture with a slow zoom and a silent sound track."""
+def silent_clip(picture: Path, out: Path, seconds: int = 8, audio: bool = False) -> None:
+    """A 720p clip made from the scene picture with a slow zoom; with audio it gets a silent sound track."""
     w, h = 720, 1280
     vf = (f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},"
           f"zoompan=z='1+0.0008*on':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s={w}x{h}:fps=24,format=yuv420p")
-    editor._run(["-loop", "1", "-framerate", "24", "-i", str(picture), "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo",
-                 "-vf", vf, "-t", str(seconds), "-c:v", "libx264", "-preset", "ultrafast", "-crf", "26", "-c:a", "aac",
-                 "-shortest", str(out)])
+    sound = ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo"] if audio else []
+    editor._run(["-loop", "1", "-framerate", "24", "-i", str(picture), *sound, "-vf", vf, "-t", str(seconds), "-c:v", "libx264",
+                 "-preset", "ultrafast", "-crf", "26", *(["-c:a", "aac", "-shortest"] if audio else []), str(out)])

@@ -58,6 +58,14 @@ MIGRATIONS = [
         """CREATE TABLE casts (
              id TEXT PRIMARY KEY, data TEXT NOT NULL, created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)""",
     ],
+    [  # 2: clips from different video services: jobs that survive a restart, real or estimated cost, comparisons
+        "ALTER TABLE usage ADD COLUMN estimated INTEGER NOT NULL DEFAULT 0",
+        """CREATE TABLE video_jobs (
+             key TEXT PRIMARY KEY, run_id INTEGER NOT NULL, scene TEXT NOT NULL, model TEXT NOT NULL, asked TEXT NOT NULL,
+             ref TEXT NOT NULL DEFAULT '', estimate REAL NOT NULL, booked INTEGER NOT NULL DEFAULT 0,
+             status TEXT NOT NULL DEFAULT 'open', created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)""",
+        "CREATE TABLE comparisons (id INTEGER PRIMARY KEY AUTOINCREMENT, data TEXT NOT NULL, created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
+    ],
 ]
 VARIANT_KEYS = ("angle", "hook_type", "engraving_tone", "occasion", "cast_id", "product_id")
 STATS_KEYS = ("views", "avg_watch_pct", "likes", "comments", "shares", "saves")
@@ -207,11 +215,58 @@ class Store:
                         (bot, json.dumps(data)))
 
     def add_usage(self, run_id: int, bot: str, model: str, tokens_in: int, tokens_out: int, cost: float,
-                  kind: str = "", style: str = "", scene: str = "") -> None:
-        """One row of the cost ledger. kind: idea, image, vision, tts, clip, lesson or text."""
+                  kind: str = "", style: str = "", scene: str = "", estimated: bool = False) -> None:
+        """One row of the cost ledger. kind: idea, image, vision, tts, clip, compare, lesson or text. estimated: the service did
+        not say what a clip cost."""
         with self.con() as con:
-            con.execute("INSERT INTO usage (run_id,bot,model,tokens_in,tokens_out,cost,kind,style,scene) VALUES (?,?,?,?,?,?,?,?,?)",
-                        (run_id, bot, model, tokens_in, tokens_out, cost, kind, style, scene))
+            con.execute("INSERT INTO usage (run_id,bot,model,tokens_in,tokens_out,cost,kind,style,scene,estimated) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                        (run_id, bot, model, tokens_in, tokens_out, cost, kind, style, scene, int(estimated)))
+
+    # clips that are being made at OpenRouter or fal
+    def open_job(self, run_id: int, scene: str, model: str, asked: str) -> dict | None:
+        """The unfinished job for exactly this clip, if there is one."""
+        with self.con() as con:
+            row = con.execute("SELECT * FROM video_jobs WHERE run_id=? AND scene=? AND model=? AND asked=? AND status='open' "
+                              "ORDER BY created DESC LIMIT 1", (run_id, scene, model, asked)).fetchone()
+        return dict(row) if row else None
+
+    def add_job(self, key: str, run_id: int, scene: str, model: str, asked: str, estimate: float) -> None:
+        with self.con() as con:
+            con.execute("INSERT INTO video_jobs (key,run_id,scene,model,asked,estimate) VALUES (?,?,?,?,?,?)",
+                        (key, run_id, scene, model, asked, estimate))
+
+    def update_job(self, key: str, **fields) -> None:
+        cols = {k: v for k, v in fields.items() if k in ("ref", "booked", "status")}
+        with self.con() as con:
+            con.execute(f"UPDATE video_jobs SET {','.join(f'{k}=?' for k in cols)} WHERE key=?", (*cols.values(), key))
+
+    def video_pending(self) -> float:
+        """What the clips that were sent this month but are not booked yet will cost, by estimate."""
+        with self.con() as con:
+            return con.execute(f"SELECT COALESCE(SUM(estimate),0) FROM video_jobs WHERE status='open' AND booked=0 AND {MONTH}").fetchone()[0]
+
+    # one picture made into clips by several models
+    def add_comparison(self, data: dict) -> int:
+        with self.con() as con:
+            return con.execute("INSERT INTO comparisons (data) VALUES (?)", (json.dumps(data),)).lastrowid
+
+    def comparison(self, cid: int) -> dict | None:
+        with self.con() as con:
+            row = con.execute("SELECT * FROM comparisons WHERE id=?", (cid,)).fetchone()
+        return {**json.loads(row["data"]), "id": row["id"], "created": row["created"]} if row else None
+
+    def comparisons(self, limit: int = 10) -> list[dict]:
+        with self.con() as con:
+            ids = [r[0] for r in con.execute("SELECT id FROM comparisons ORDER BY id DESC LIMIT ?", (limit,))]
+        return [self.comparison(i) for i in ids]
+
+    def update_result(self, cid: int, index: int, **fields) -> None:
+        """Change one result of a comparison. One transaction, because several models finish at about the same time."""
+        with self.con() as con:
+            con.execute("BEGIN IMMEDIATE")
+            data = json.loads(con.execute("SELECT data FROM comparisons WHERE id=?", (cid,)).fetchone()[0])
+            data["results"][index].update(fields)
+            con.execute("UPDATE comparisons SET data=? WHERE id=?", (json.dumps(data), cid))
 
     def video_spent(self) -> float:
         """What every video style together cost this month. They share one budget."""
@@ -221,7 +276,7 @@ class Store:
     def ledger(self, limit: int = 300) -> dict:
         with self.con() as con:
             kinds = [dict(r) for r in con.execute(
-                f"SELECT kind, style, COUNT(*) calls, COALESCE(SUM(cost),0) cost FROM usage WHERE style!='' AND {MONTH} "
+                f"SELECT kind, style, COUNT(*) calls, COALESCE(SUM(cost),0) cost, SUM(estimated) estimated FROM usage WHERE style!='' AND {MONTH} "
                 "GROUP BY kind, style ORDER BY style, kind")]
             rows = [dict(r) for r in con.execute("SELECT * FROM usage WHERE style!='' ORDER BY id DESC LIMIT ?", (limit,))]
         return {"by_kind": kinds, "rows": rows}

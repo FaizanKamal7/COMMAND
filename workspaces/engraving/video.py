@@ -7,7 +7,7 @@ import random
 import re
 from pathlib import Path
 
-from app import ai, config, media, vision
+from app import ai, config, media, prices, timeline, vision
 from app.bots import node
 from app.flows import Blocked
 
@@ -15,9 +15,10 @@ from . import compliance
 from .ideas import IDEAS, THEMES
 
 AUTO, PHOTO = "Automatic AI video", "Moving photo"
-SECONDS, RESOLUTION = 8, "720p"
 PICTURES_COST = 2 * (media.IMAGE_PRICE + config.CALL_PRICES["vision"])
-AUTO_COST = PICTURES_COST + media.video_price(SECONDS, RESOLUTION)
+# The clip is as long as the spoken line plus half a second. The narrator speaks slowly: about 14 letters a second, so the
+# 16 words the idea may have take about 8 seconds. Without a spoken line the clip is 8 seconds.
+LETTERS_PER_SECOND, SPARE, SHORTEST, SILENT = 14, 0.5, 4.0, 8.0
 TRIES = 3  # the first try and at most two automatic retries
 KEYS = ("title", "engraving", "front_prompt", "image_prompt", "motion", "voiceover", "lines", "caption")
 
@@ -53,6 +54,36 @@ def video_prompt(ctx: dict, lang: str, lessons: dict[str, list[str]] | None = No
               if words else "")
     extra = " ".join((lessons or {}).get("video", []))
     return f"{ctx['edits']['motion']}{spoken} {SOUND}" + (f" Also: {extra}" if extra else "")
+
+
+def needed(voiceover: str) -> float:
+    """Seconds of clip for this spoken line. At least 4, so the text on screen can be read; the finished video may have 15 in all."""
+    words = voiceover.strip()
+    return min(max(len(words) / LETTERS_PER_SECOND + SPARE, SHORTEST), 15 - media.INTRO) if words else SILENT
+
+
+def menu(ctx, t) -> dict:
+    """The dropdown with the video models, each with its price for this clip. Only models that make sound: the narrator is
+    spoken by the video model."""
+    choice = t.video_choice("single_take")
+    offers = prices.options(needed(ctx["edits"].get("voiceover", "")), choice["resolution"], audio=True)
+    value = ctx["edits"].get("video_model") or choice["model"]
+    return dict(key="video_model", label="Video model, with the price of this clip", value=value, options=[o["id"] for o in offers],
+                labels={o["id"]: o["label"] + (f" - needs {o['missing_key']}" if o["missing_key"] else "") for o in offers})
+
+
+def offer(ctx, t, model: str = "") -> dict:
+    choice = t.video_choice("single_take")
+    m = prices.model(model or ctx["edits"].get("video_model") or choice["model"], audio=True)
+    return prices.quote(m, needed(ctx["edits"].get("voiceover", "")), choice["resolution"], audio=True)
+
+
+def estimate(t, mode: str = "auto") -> float:
+    """A whole video before the idea is written: a line of about 7.5 seconds."""
+    if mode != "auto":
+        return PICTURES_COST if mode == "photo" else 0.0
+    choice = t.video_choice("single_take")
+    return round(PICTURES_COST + prices.quote(prices.model(choice["model"], audio=True), 7.5, choice["resolution"], audio=True)["cost"], 4)
 
 
 async def brief(ctx, t):
@@ -91,7 +122,9 @@ async def idea(ctx, t):
 
 
 async def ok_idea(ctx, t):
-    cost = f"about ${AUTO_COST:.2f}" if ctx["how"] == AUTO else f"about ${PICTURES_COST:.2f}"
+    cost = f"about ${PICTURES_COST:.2f}"
+    if ctx["how"] == AUTO:
+        cost += f"; the whole video about ${estimate(t):.2f}. You choose the video model after the pictures"
     if not config.live_media():
         cost = "nothing. Without a Google key you get an example picture, not an AI video"
     limit = t.product(ctx["sku"])["max_chars"]
@@ -203,15 +236,17 @@ LABELS = {"front": "opens the video (2 s)", "engraving": "becomes the video clip
 
 
 async def ok_image(ctx, t):
-    cost = f"about ${media.video_price(SECONDS, RESOLUTION):.2f}" if ctx["how"] == AUTO and config.live_media() else "nothing"
+    paid = ctx["how"] == AUTO and config.live_media()
+    cost = "the price next to the video model below" if paid else "nothing"
     board = [{"id": kind, "role": LABELS[kind], "kind": "picture", "file": p["file"], "prompt": p["prompt"], "badges": p["badges"],
               "attempts": p["attempts"], "problem": ctx.get("problems", {}).get(kind), "actions": ["regenerate"]}
              for kind in LABELS if (p := ctx["pictures"].get(kind))]
     warn = [f"The {k} picture still has a problem after {p['attempts']} tries. Look closely or make it again."
             for k, p in ctx["pictures"].items() if any(b[0] == "bad" for b in p["badges"])]
     return {"context": f"Check the product, the hands and the spelling of the engraving. The automatic check can miss mistakes. Not right? "
-                       f"Change the prompt if needed and press Make again (about ${PICTURES_COST / 2:.2f} per try). The next step costs {cost}.",
-            "board": board, "fields": [], "warnings": warn}
+                       f"Change the prompt if needed and press Make again (about ${PICTURES_COST / 2:.2f} per try). The next step costs {cost}. "
+                       f"This video so far: ${t.run_cost():.2f}.",
+            "board": board, "fields": [menu(ctx, t)] if ctx["how"] == AUTO else [], "warnings": warn}
 
 
 async def make_again(ctx, t, kind, payload):
@@ -224,14 +259,13 @@ async def clip(ctx, t):
     if ctx["how"] == PHOTO or not config.live_media():
         ctx["clip"] = ctx["image"]
         return {"Result": "The picture will move slowly. No AI video was made."}
-    t.can_spend(media.video_price(SECONDS, RESOLUTION))
-    prompt = video_prompt(ctx, language(t.profile()), t.lessons())
-    data, cost = await media.create_video(t.file(ctx["image"]), prompt, SECONDS, RESOLUTION)
-    t.spent(config.VIDEO_MODEL, cost)
-    ctx["clip"], out = t.new_file("mp4")
-    out.write_bytes(data)
-    t.keep(ctx["clip"], "clip", prompt, cost)
-    return {"Result": "Video created", "Cost": f"${cost:.2f} (estimate)", "file": ctx["clip"]}
+    prompt, choice = video_prompt(ctx, language(t.profile()), t.lessons()), offer(ctx, t)
+    name, out = t.new_file("mp4")
+    made = await t.video(t.file(ctx["image"]), prompt, choice, out, audio=True)
+    ctx["clip"] = name
+    t.keep(name, "clip", prompt, made["cost"])
+    return {"Result": "Video created", "Model": choice["name"], "Paid seconds": choice["seconds"],
+            "Cost": f"${made['cost']:.2f}" + (" (estimate)" if made["estimated"] else ""), "file": name}
 
 
 async def text(ctx, t):
@@ -247,16 +281,20 @@ async def text(ctx, t):
     finally:
         if joined:
             joined.unlink(missing_ok=True)
+    seconds, sound = (8.0, False) if source.suffix.lower() in (".jpg", ".png") else media.probe(source)
+    t.save_timeline(timeline.single_take(front["file"] if front else None, source.name, seconds, sound, lines, info["name"],
+                                         info.get("question") or ""), ctx["video"])
     t.keep(ctx["video"], "video", "Text on screen:\n" + "\n".join(lines))
     return {"Result": "Text and end card added", "file": ctx["video"]}
 
 
 async def ok_video(ctx, t):
-    redo = None
+    fields, redo = [dict(key="caption", label="TikTok caption", value=ctx["edits"]["caption"], long=True)], None
     if ctx["how"] == AUTO and config.live_media():
-        redo = {"step": "clip", "label": f"New video (about ${media.video_price(SECONDS, RESOLUTION):.2f})"}
-    return {"context": "Watch it once with sound.", "file": ctx["video"], "warnings": [], "redo": redo,
-            "fields": [dict(key="caption", label="TikTok caption", value=ctx["edits"]["caption"], long=True)]}
+        redo = {"step": "clip", "label": "New video with the chosen model"}
+        fields.append(menu(ctx, t))
+    return {"context": f"Watch it once with sound. This video has cost ${t.run_cost():.2f} so far.", "file": ctx["video"], "warnings": [],
+            "redo": redo, "fields": fields}
 
 
 async def ready(ctx, t):
@@ -289,7 +327,7 @@ BOT = dict(
            node("ok_idea", "Is the idea good?", "human", 2, 1, "You edit it before any money is spent."),
            node("image", "Create pictures", "ai", 3, 0, "Nano Banana makes two pictures, front and engraving. Each is checked and remade up to twice."),
            node("ok_image", "Are the pictures good?", "human", 4, 0, "You check the strap and the spelling."),
-           node("clip", "Create video", "ai", 5, 0, "Gemini Omni brings the picture to life."),
+           node("clip", "Create video", "ai", 5, 0, "The video model you chose brings the picture to life."),
            node("text", "Add text", "rule", 6, 1, "Adds the story text and an end card on this computer, for free."),
            node("ok_video", "Is the video good?", "human", 7, 1, "You watch the finished video."),
            node("ready", "Ready to post", "out", 8, 1, "Puts the video and the caption in the outbox.")],
@@ -297,4 +335,4 @@ BOT = dict(
            "text>ok_video", "ok_video>ready"],
     steps=dict(brief=brief, idea=idea, ok_idea=ok_idea, image=image, ok_image=ok_image, clip=clip, text=text,
                ok_video=ok_video, ready=ready),
-    actions=dict(regenerate=make_again))
+    actions=dict(regenerate=make_again), estimate=estimate, model_slots=["single_take"])

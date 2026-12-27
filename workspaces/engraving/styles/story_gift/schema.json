@@ -4,7 +4,7 @@
   "type": "object",
   "additionalProperties": false,
   "required": ["title", "angle", "hook_type", "engraving_tone", "occasion", "cast_id", "product_id", "engraving",
-               "hook_text", "scenes", "caption"],
+               "hook_text", "scenes", "music_mood", "caption"],
   "properties": {
     "title": {"type": "string", "minLength": 1, "maxLength": 60},
     "angle": {"enum": ["partner_funny", "partner_romantic", "dad_wholesome", "dad_funny", "friend_funny", "anniversary", "long_distance"]},
@@ -37,6 +37,7 @@
         {"$ref": "#/$defs/scene", "properties": {"id": {"const": "S7"}, "role": {"const": "payoff"}}}
       ]
     },
+    "music_mood": {"enum": ["warm", "romantic", "funny", "cosy", "uplifting", "christmas"]},
     "caption": {"type": "string", "minLength": 1, "maxLength": 300}
   },
   "$defs": {

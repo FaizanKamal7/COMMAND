@@ -5,7 +5,7 @@ from types import SimpleNamespace as NS
 import pytest
 from fastapi.testclient import TestClient
 
-from app import ai, bots, config, flows
+from app import ai, bots, config, flows, prices
 from app.main import app
 from workspaces.engraving import bots as engraving
 
@@ -15,8 +15,13 @@ E = "engraving"
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
-    for key, value in dict(DATA=tmp_path, STEP_DELAY=0, CLAUDE_API_KEY="", ANTHROPIC_API_KEY="", GEMINI_API_KEY="", APP_PASSWORD="").items():
+    for key, value in dict(DATA=tmp_path, STEP_DELAY=0, CLAUDE_API_KEY="", ANTHROPIC_API_KEY="", GEMINI_API_KEY="", APP_PASSWORD="",
+                           OPENROUTER_API_KEY="", FAL_KEY="", ACE_MUSIC_API_KEY="", VIDEO_POLL=0).items():
         monkeypatch.setattr(config, key, value)
+
+    async def no_prices():
+        """Tests never load the price list from the internet."""
+    monkeypatch.setattr(prices, "keep_fresh", no_prices)
     with TestClient(app, base_url="http://localhost") as c:
         yield c
 
@@ -28,7 +33,8 @@ def post(c, path, body, code=200):
 
 
 def wait(c, rid, ws=E):
-    for _ in range(300):
+    end = time.monotonic() + 60  # making a video takes about 6 s, and longer on a busy computer
+    while time.monotonic() < end:
         r = c.get(f"/api/ws/{ws}/runs/{rid}").json()
         if r["status"] != "running":
             return r

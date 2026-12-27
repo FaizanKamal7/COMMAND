@@ -1,6 +1,9 @@
 .env
+keys.env
 data/
 .venv/
 __pycache__/
 .pytest_cache/
 start.log
+editor/.build/
+app/static/freecut/
