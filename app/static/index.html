@@ -179,7 +179,7 @@ const uses=(b,r)=>r==='human'?b.asks_you:b.allow.includes(r)||r==='products'&&b.
 function botState(b){return b.settings.paused?'Paused':b.stats.running?'Running':b.stats.waiting?b.stats.waiting+' waiting':'Ready'}
 function mapView(){const h=S.sys.host,w=space(),b=bot();
   return[page(w.name,w.description||'One separate team of bots with its own data.',el('button',{class:'btn go',onclick:()=>go('bots',{form:{}})},'Add bot')),
-    startHere(),el('div',{class:'host'},el('p',{},el('b',{},'Runs on: '+h.name),el('span',{},h.system),el('span',{},h.address),el('span',{},h.private?'Only this computer can open it':'Password protected')),
+    startHere(),el('div',{class:'host'},el('p',{},el('b',{},'Runs on: '+h.name),el('span',{},h.system),el('span',{},h.address),el('span',{},h.private?'Only this computer can open it':'Open to everyone who knows the address')),
       el('div',{class:'canvas-wrap'},mapCanvas())),
     w.connections.length?el('h3',{style:'margin-top:22px'},'Outside services'):null,
     w.connections.length?el('div',{class:'outside'},w.connections.map(c=>el('div',{},el('b',{},c.name+': '+c.state),el('br'),el('span',{class:'muted'},c.text)))):el('div',{style:'height:18px'}),
@@ -250,7 +250,7 @@ function detail(b){
   const s=S.run?.steps[n.id],o=s?.output;
   return[el('h3',{},n.label),el('p',{class:'muted',style:'margin:4px 0 0'},n.text),
     s&&s.status!=='idle'?el('dl',{},el('dt',{},'Status'),el('dd',{},STATUS[s.status]),
-      Object.entries(o||{}).filter(([k,v])=>!['svg','fields','file','copy','link','upload','redo','board'].includes(k)&&!(Array.isArray(v)&&!v.length)).flatMap(([k,v])=>[el('dt',{},k[0].toUpperCase()+k.slice(1)),el('dd',{},Array.isArray(v)?v.join('\n'):String(v))])):null,
+      Object.entries(o||{}).filter(([k,v])=>!['svg','fields','file','can_edit','copy','link','upload','redo','board'].includes(k)&&!(Array.isArray(v)&&!v.length)).flatMap(([k,v])=>[el('dt',{},k[0].toUpperCase()+k.slice(1)),el('dd',{},Array.isArray(v)?v.join('\n'):String(v))])):null,
     o?.svg?img(o.svg):null,o?.file?shot(o.file):null,
     ['blocked','failed'].includes(S.run?.status)&&['blocked','failed','running'].includes(s?.status)?el('div',{class:'row'},el('button',{class:'btn go',onclick:safe(async()=>{await W(`runs/${S.run.id}/retry`,{});await openRun(S.run.id)})},'Try this step again'),
       Object.entries(S.run.retry_settable||{}).flatMap(([k,vals])=>vals.filter(v=>v!==S.run.ctx[k]).map(v=>el('button',{class:'btn',onclick:safe(async()=>{await W(`runs/${S.run.id}/retry`,{set:{[k]:v}});await openRun(S.run.id)})},`Try again with ${k.replace('_',' ')}: ${v}`)))):null,
@@ -288,7 +288,7 @@ function approval(run){const[id,s]=Object.entries(run.steps).find(([,s])=>s.stat
     o.warnings?.length?el('div',{class:'warn'},o.warnings.map(w=>el('div',{},w))):null,o.svg?img(o.svg):null,
     o.copy?el('div',{class:'row'},el('a',{class:'btn',href:o.link[1],target:'_blank',rel:'noopener'},o.link[0]),o.copy.map(([l,t])=>el('button',{class:'btn',type:'button',onclick:safe(async()=>{await navigator.clipboard.writeText(t);toast('Copied')})},l))):null,
     o.upload?el('label',{},'Your clip (MP4)',el('input',{type:'file',accept:'video/mp4',onchange:safe(async e=>{const f=e.target.files[0];if(!f)return;toast('Adding the clip…');await upload(`runs/${run.id}/clip`,f);if(S.tab==='bots')await openRun(run.id);else{await load();draw()}toast('Clip added. Now press Approve.')})})):null,
-    o.file?shot(o.file):null,o.board?board(run,o.board):null,
+    o.file?shot(o.file):null,o.can_edit?el('div',{class:'row'},el('button',{class:'btn go',type:'button',onclick:safe(async()=>{S.vid=run.id;S.ver=null;await go('videos')})},'Edit this video: texts, cuts, voice, music')):null,o.board?board(run,o.board):null,
     o.fields.map(x=>el('label',{},x.label,x.options?el('select',{name:x.key},x.options.map(v=>el('option',{value:v,selected:v===x.value},x.labels?.[v]||v))):
       x.long?el('textarea',{name:x.key,required:!x.optional,rows:Math.min(9,x.value.split('\n').reduce((a,l)=>a+Math.max(1,Math.ceil(l.length/90)),0)+1),value:x.value}):el('input',{name:x.key,required:!x.optional,value:x.value}))),
     el('div',{class:'row'},el('button',{class:'btn go'},'Approve'),el('button',{class:'btn',type:'button',onclick:()=>send(false)},'Reject'),o.redo?el('button',{class:'btn',type:'button',onclick:()=>send(false,true)},o.redo.label):null));
@@ -580,7 +580,7 @@ function systemView(){const h=S.sys.host,all=S.sys.workspaces,bs=all.flatMap(w=>
       'AI used so far':money(used)+' (estimate)','AI limits of the bots that are on':money(limits),
       'Most this month can cost':money(h.hosting_monthly+limits),
       'What happens at a limit':'The bot stops before the next paid step and tells you. Nothing is paid without your approval of the idea.'})),
-    el('section',{class:'panel'},el('h3',{},'Where it runs'),dl({'Computer':h.name+' ('+h.system+')','Address':h.address,'Who can open it':h.private?'Only this computer. No password needed.':'Anyone with the password',
+    el('section',{class:'panel'},el('h3',{},'Where it runs'),dl({'Computer':h.name+' ('+h.system+')','Address':h.address,'Who can open it':h.private?'Only this computer':'Everyone who knows the address. There is no sign-in.',
       'When it works':h.private?'While the Bot Control window is open and this PC is awake':'While this server is running','Running for':ago(h.uptime),'Memory':h.memory_mb+' MB','Free disk space':h.disk_free_gb+' GB','Folder':h.folder,'Python':h.python})),
     el('section',{class:'panel'},el('h3',{},'AI'),dl({'Writing':h.model||'Prepared samples. No key, so no AI is used.','Pictures':h.live_media?h.image_model+' (Google, paid per use)':'No Google key','Video':h.live_media?'Chosen per style and clip, see Settings (paid per use)':'No Google key','Cost this month':money(all.flatMap(w=>w.bots).reduce((a,b)=>a+b.stats.cost,0))+' (estimate)'})),
     el('section',{class:'panel'},el('h3',{},'Bots'),table([['Bot'],['Workspace'],['Status'],['Runs today','n'],['Tokens this month','n'],['Cost this month','n']],all.flatMap(w=>w.bots.map(b=>

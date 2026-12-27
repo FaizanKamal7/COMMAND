@@ -35,8 +35,8 @@ GEMINI_TEXT_MODEL = os.getenv("GEMINI_TEXT_MODEL") or "gemini-3.8-flash"
 TEXT_AI = (os.getenv("TEXT_AI") or "claude").strip().lower()
 IMAGE_MODEL = os.getenv("IMAGE_MODEL") or "gemini-nano-banana-3"
 VIDEO_MODEL = os.getenv("VIDEO_MODEL") or "gemini-omni-1.2-flash"
-APP_USER = os.getenv("APP_USER") or "admin"
-APP_PASSWORD = secret("APP_PASSWORD")
+# The address of the app on a server, for example bots.example.com. There is no sign-in: whoever knows it can use the app.
+DOMAIN = (os.getenv("DOMAIN") or "").strip().lower().split("://")[-1].split("/")[0].split(":")[0]
 HOST_LABEL = os.getenv("HOST_LABEL", "")
 # Fixed cost of the computer this runs on, in US dollars a month. 0 on your own PC.
 HOSTING_MONTHLY = float(os.getenv("HOSTING_MONTHLY") or "0")
@@ -123,6 +123,8 @@ VIDEO_MODELS = {
         "cents_per_image_input": "1", "cents_per_video_output_second_480p": "2", "cents_per_video_output_second_720p": "3",
         "cents_per_video_output_second_1080p": "14"}),
 }
+# Used for videos in which every shot is a clip, until another model is chosen on the Settings page.
+CHEAP_VIDEO_MODEL = "google/veo-3.1-lite"
 # Shown next to every model whose id starts like this. Live test on 27 December 2026: Seedance 2.0 Fast refused a picture of a
 # man that Gemini had made ("may contain real person"). The other Seedance models were not tested.
 VIDEO_WARNINGS = {"bytedance/seedance": "may refuse pictures of people"}

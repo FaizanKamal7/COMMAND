@@ -22,7 +22,11 @@ def video_settings(ws: "bots.Workspace") -> dict:
 
 def video_choice(ws: "bots.Workspace", slot: str) -> dict:
     """The model and resolution you chose on the Settings page. slot: single_take, or a cost mode of the story videos."""
-    saved = ws.store.settings("_models").get(slot, {})
+    models = ws.store.settings("_models")
+    saved = models.get(slot) or {}
+    if slot == "video" and not saved:  # many clips: until you choose a model, your choice for "full" or a cheap one that can speak
+        saved = models.get("full") or ({"model": config.CHEAP_VIDEO_MODEL} if config.OPENROUTER_API_KEY
+                                       and any(m["id"] == config.CHEAP_VIDEO_MODEL for m in prices.models(True)) else {})
     return {"model": saved.get("model") or prices.default_id(), "resolution": saved.get("resolution") or config.CLIP_RESOLUTION}
 
 

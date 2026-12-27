@@ -67,7 +67,7 @@ Every kind of video is a **style**: one folder in `workspaces/engraving/styles/`
 |---|---|
 | `single_take` | The Video maker above: a front picture (2 s), an engraving picture that becomes a clip as long as the spoken line, three lines of text. Pictures are checked and remade up to twice. |
 | `story_gift` | **Story video**: a 22-30 s gift story in 7 scenes (hook, problem, discovery, product, engraving, reaction, payoff) with German voiceover, word-by-word captions and an end card. |
-| `ugc_story` | **UGC story**: a 25-35 s story for any product, from a template: gift story, everyday carry or maker process. Free test videos; paid runs are locked until you allow them. |
+| `ugc_story` | **UGC story**: a 25-35 s story for any product, from a template: gift story, everyday carry or maker process. Paid runs are on. |
 | `strap_swap_asmr`, `pov_text_only`, `unboxing` | Ideas for later. Only a description, no bot yet. |
 
 ### Make a story video
@@ -97,14 +97,16 @@ voice; no superlatives about the product; no customers, reviews or ratings; Appl
 "für fast jede Uhr" only for straps marked that way; only the engraving scene shows text; the label "Szene
 nachgestellt" is always on screen; the end card always says "Nur das Armband – Uhr nicht enthalten".
 
-### Make a UGC story (free test videos; paid runs are locked)
+### Make a UGC story
 
 1. **Catalog** page: add products of any category (strap, wallet, key fob, pet collar, tumbler, other). Everything except
    straps also needs its size, where the engraving goes, how it looks and how the product is held.
 2. **Catalog > Real footage**: add your own videos and photos (laser, hands, box, finished engraving). Film upright. They are
    used before AI pictures. With a finished engraving, write its exact text: the script then uses the same words.
-3. Start the app with `DRY_RUN=1`, then **Bots > UGC story**. With paid AI switched on, the bot stops at the first step, as long
-   as `dry_run_only: true` is in the style's `style.yaml`.
+3. **Bots > UGC story**. The cost mode `video` is chosen first: every picture becomes a real video clip, and in the
+   first scene the person says the line with moving lips. It costs about $2 with Veo 3.1 Lite. `stills_only` makes moving pictures
+   without any video clip (about $0.70). With `DRY_RUN=1` everything is a free placeholder.
+   `dry_run_only: true` in the style's `style.yaml` locks paid runs again.
 4. You approve the experiment, the plan, one picture per place, every shot, every AI clip, and the video. In a dry run the voice,
    the AI pictures and the AI clips are placeholders, and the video stays on the Videos page. In a paid run you also approve every
    spoken line, and the finished video goes to the outbox.
@@ -122,7 +124,9 @@ except the laser.
 
 **The edit:** the hook builds up in rows of big, italic and small words, then one word at a time. The end card shows your real
 product photo while the shop name and the address are typed; at Christmas it snows. Everything stays editable in the browser editor.
-A person who talks to the camera has a clip without sound, and the voiceover lies over it, so the lips do not match exactly.
+A person who says a whole line to the camera is heard with the sound of the clip, so the lips match. The other scenes have the
+voiceover, so the two voices can sound a little different. If the engraving changes in a clip twice, the video keeps the picture.
+**Edit this video** on the approval page, or the Videos page, opens the finished video for editing: texts, cuts, voice and music.
 
 **Sound effects:** put your own files into `data/files/engraving/sfx/`, named `box_lid`, `paper` or `laser_hum` (MP3, WAV, M4A,
 OGG, FLAC; several with `box_lid-2` and so on). Room sound from `sfx/ambience/` is used too. Without a file there is no sound.
@@ -211,7 +215,7 @@ Put the result in the server's `.env` as `KEYS_MASTER_KEY=...` and run `docker c
 backups. If the master key is lost, type the keys again.
 
 On a Google Cloud machine you can keep the keys out of `.env`: set `SECRET_MANAGER_PROJECT` and store secrets named
-`GEMINI_API_KEY`, `ANTHROPIC_API_KEY` and `APP_PASSWORD` in Secret Manager. Keys are never written into the code.
+`GEMINI_API_KEY` and `ANTHROPIC_API_KEY` in Secret Manager. Keys are never written into the code.
 
 Without a key, the app uses prepared texts and free example pictures.
 Costs on screen are estimates from the prices in `app/config.py`. A bot can go slightly over its budget, because the cost of a call is known only afterwards. Set a spending limit at Google or Anthropic too.
@@ -240,7 +244,7 @@ Costs on screen are estimates from the prices in `app/config.py`. A bot can go s
 | `editor/` | Builds the browser editor into `app/static/freecut` |
 | `app/db.py` | Storage |
 | `app/host.py` | Facts for the System page |
-| `app/main.py` | Web server and sign-in |
+| `app/main.py` | Web server |
 | `app/static/index.html` | The screens |
 
 ## What it does not do yet
@@ -253,9 +257,10 @@ Costs on screen are estimates from the prices in `app/config.py`. A bot can go s
 You need a Linux server with Docker, and a domain that points to it.
 
 1. Copy this folder to the server, without `.venv`.
-2. Copy `.env.example` to `.env`. Set `APP_PASSWORD`, `DOMAIN`, `HOST_LABEL` and `GEMINI_API_KEY`.
+2. Copy `.env.example` to `.env`. Set `DOMAIN`, `HOST_LABEL` and `GEMINI_API_KEY`.
 3. Run `docker compose up -d --build`.
-4. Open `https://your-domain` and sign in.
+4. Open `https://your-domain`. There is no sign-in: everyone who knows the address can start paid runs, change settings and see
+   your data. Keep the budgets low, set a spending limit at Google and OpenRouter, or allow only your own IP address in the firewall.
 
 ### Deploy changes
 

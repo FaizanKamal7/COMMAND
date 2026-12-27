@@ -36,6 +36,9 @@ SHOTS
 - image_prompt: English, 30-70 words. ONE subject, ONE action, ONE light setup. Name the people "the gift-giver" and "the receiver". Say how an object is held or what it rests on. Describe sizes next to a hand. Do not repeat clothes, faces, the product's colour or the light: the app adds them.
 - Only the engraving may be readable. In an ai_still that shows the engraving, the prompt contains the exact text in double quotes, line by line. No other prompt contains quoted text, signs, labels, phone screens, logos or brand names.
 
+- If the template says every_shot_is_a_clip: every beat has exactly ONE shot. Use ai_clip for every shot with people, rooms or objects and write its motion; the picture must work for 3-6 seconds. The engraving close-up stays ai_still or real_photo; the app adds the camera movement.
+- In a beat with person_speaks: exactly one person, alone, face to the camera, says the whole line of the beat. Set talking to true.
+
 WHAT AN AI CLIP MAY SHOW (field "motion", English, one simple action, slow)
 - Allowed: a person smiles, laughs, looks up, looks at their wrist, turns their head, nods; slowly lifts a lid that is already unlocked; slowly lifts a tumbler; holds an object still. Camera: slow push-in, slow pan or gentle handheld sway.
 - Never: putting on, buckling or fastening anything; handing an object to someone; pouring, drinking, liquids, steam, fire, the laser; unwrapping, ribbons, writing, typing; reading text, screens, mirrors; crowds or more than 2 people; fast motion or spinning; a hand touching a face.
@@ -50,7 +53,7 @@ PHYSICS
 END CARD: a short German slogan (max 50 characters). snow only for the occasion weihnachten.
 MUSIC (field "music_mood"): one of warm, romantic, funny, cosy, uplifting, christmas. christmas only for weihnachten.
 SOUND (field "sfx" of a shot): box_lid when a box is opened, paper for wrapping paper, laser_hum for the laser, otherwise none. At most 3 shots of a video have one.
-TALKING (field "talking"): true only for an ai_clip in the first beat in which the person speaks to the camera. The clip has no sound; the voiceover is laid over it.
+TALKING (field "talking"): true only for an ai_clip in the first beat in which the person speaks to the camera. If it is the only shot of the beat, the person says the line with moving lips.
 CAPTION (German): one question or thought, then 3 hashtags.
 VARIETY: never reuse an engraving, a hook or a story from the list "do_not_reuse".
 

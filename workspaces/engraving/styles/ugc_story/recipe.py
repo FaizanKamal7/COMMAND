@@ -13,6 +13,8 @@ import shutil
 import tempfile
 from pathlib import Path
 
+from PIL import Image, ImageOps
+
 from app import ai, config, dryrun, editor, endcard, media, music, prices, tts
 from app.bots import node
 from app.flows import Blocked
@@ -40,15 +42,21 @@ def usable(t) -> list[dict]:
 
 def estimate(t, mode: str, template: str = "gift_story") -> float:
     """A whole video in this cost mode, before new tries: counted on the example plan, every clip at its longest."""
-    price, beats = config.CALL_PRICES, spec()["templates"][template]["beats"]
+    price, beats, all_clips = config.CALL_PRICES, spec()["templates"][template]["beats"], rules.every_shot(spec(), mode)
     made = json.loads((STYLE.folder / "examples" / f"{template}.json").read_text(encoding="utf-8"))
+    if all_clips:
+        made = rules.normalize(made, spec(), made, mode)
     drawn = [s for _, s in rules.shots(made) if not s["source"].startswith("real_")]
     pictures = len(drawn) + len({s["location"] for s in drawn})
     total = 2 * price["idea"] + pictures * price["image"] + (pictures + 1) * price["vision"] + len(made["beats"]) * price["tts"]
-    longest = [b["max"] + spec()["clip"]["default_in"] for b in beats if mode in b.get("clip", [])]
+    longest = [(b["max"] + spec()["clip"]["default_in"], bool(b.get("talk"))) for b in beats if mode in b.get("clip", [])]
+    if all_clips:
+        at, row = {s["id"]: (b, s) for b, s in rules.shots(made)}, rules.lengths(made, spec())
+        longest = [(s["seconds"] + spec()["clip"]["speak_room" if (talks := rules.speaks(*at[s["id"]])) else "default_in"], talks)
+                   for r in row for s in r["shots"] if at[s["id"]][1]["source"] != "real_clip"]
     if longest:
         choice = t.video_choice(mode)
-        total += sum(prices.quote(prices.model(choice["model"]), x, choice["resolution"])["cost"] + price["vision"] for x in longest)
+        total += sum(prices.quote(prices.model(choice["model"], talks), x, choice["resolution"], talks)["cost"] + price["vision"] for x, talks in longest)
     return round(total, 4)
 
 
@@ -257,15 +265,17 @@ def save_texts(ctx: dict, t) -> None:
 def plan_content(ctx: dict, t) -> str:
     v, p, c = ctx["variant"], ctx["product"], ctx["cast"]
     template, facts = spec()["templates"][v["template"]], catalog.CATEGORIES[p["category"]]
-    beats = [{"role": b["role"], "seconds": f"{b['min']}-{b['max']}", "job": b["job"], "shots": f"{b['shots'][0]}-{b['shots'][1]}",
+    all_clips = rules.every_shot(spec(), ctx["cost_mode"])
+    beats = [{"role": b["role"], "seconds": f"{b['min']}-{b['max']}", "job": b["job"], "shots": "1" if all_clips else f"{b['shots'][0]}-{b['shots'][1]}",
               "people_allowed": b["people"], "product": b["product"], "sources_allowed": b.get("source", ["real_photo", "real_clip", "ai_still"]),
-              "ai_clip_allowed": ctx["cost_mode"] in b.get("clip", []), "optional": bool(b.get("optional"))} for b in template["beats"]]
+              "ai_clip_allowed": all_clips and not b.get("engraving") or ctx["cost_mode"] in b.get("clip", []),
+              **({"person_speaks": True} if all_clips and b.get("talk") else {}), "optional": bool(b.get("optional"))} for b in template["beats"]]
     product = {"product_id": p["id"], "name": p["name"], "german_word": facts["word"] or p["name"], "facts": catalog.describe(p),
                "size_mm": p["size_mm"], "handling": p["handling"], "engrave_surface": p["engrave_surface"], "engrave_look": p["engrave_look"],
                "fits_most_watches": p["fits_most_watches"], "apple_watch": p["apple_watch"], "custom_allowed": p["custom_allowed"],
                "engraving_limit": f"{p['engraving_lines']} lines x {p['engraving_max_chars']} characters"}
     parts = {"chosen_variant": {**v, "hook_example": spec()["hook_examples"].get(v["hook_type"], "")},
-             "template": {"for": template["for"], "words_in_total": template["words_total"], "beats": beats},
+             "template": {"for": template["for"], "words_in_total": template["words_total"], "every_shot_is_a_clip": all_clips, "beats": beats},
              "cast": {"cast_id": c["id"], "kind": c["kind"], "people": {x["key"]: x["description"] for x in c["people"]}},
              "product": product, "footage": ctx["footage"], "do_not_reuse": ctx["recent"]}
     text = [ai.outside(json.dumps(x, ensure_ascii=False), name) for name, x in parts.items()]
@@ -515,8 +525,10 @@ async def ok_voice(ctx, t):
     rows, board = {r["id"]: r["seconds"] for r in rules.lengths(ctx["plan"], spec(), spoken(ctx))}, []
     for b in ctx["plan"]["beats"]:
         v = ctx["voices"][b["id"]]
+        speaks = any(rules.speaks(b, s) for _, s in clip_shots(ctx) if s in b["shots"])
         board.append({"id": b["id"], "role": b["role"], "kind": "voice", "audio": v["file"], "text": b["vo"], "seconds": round(rows[b["id"]], 1),
-                      "vo_seconds": round(v["seconds"], 1), "badges": [["warn", v["note"]]] if v.get("note") else [],
+                      "vo_seconds": round(v["seconds"], 1), "badges": [*([["warn", v["note"]]] if v.get("note") else []),
+                                 *([["info", "In the video the person says this line. This voice only sets the length."]] if speaks else [])],
                       "problem": ctx.get("problems", {}).get(b["id"]), "actions": ["line"]})
     total, (low, high) = rules.total_seconds(rules.lengths(ctx["plan"], spec(), spoken(ctx)), spec()), spec()["total_seconds"]
     n = len([1 for _, s in rules.shots(ctx["plan"]) if needs_ai(ctx, s)])
@@ -621,12 +633,14 @@ async def ok_shots(ctx, t):
             row.update(approved=False, badges=[["warn", "Still to film. The test video shows a placeholder."]])
         elif made.get("real"):
             row["badges"] = [["ok", f"Your real shot {made['real']}"]]
+            if s["source"] == "real_photo" and rules.every_shot(spec(), ctx["cost_mode"]):
+                row["badges"].append(["info", "Becomes a clip in the next step: only the camera moves"])
             if s["source"] == "real_clip":
                 row.update(kind="clip", clip_in=made["clip_in"], clip_max=clip_latest(ctx, s["id"]), actions=["clip_set"])
         else:
             row.update(prompt=s["image_prompt"], actions=["approve", "regenerate"], badges=badges(made))
             if s["id"] in [x["id"] for _, x in clip_shots(ctx)]:
-                row["badges"].append(["info", f"Becomes a clip in the next step: {s.get('motion', '')}"])
+                row["badges"].append(["info", f"Becomes a clip in the next step: {s.get('motion') or 'only the camera moves'}"])
         board.append(row)
     clips_, cost = clip_shots(ctx), ""
     if clips_:
@@ -645,33 +659,72 @@ def check_shots(ctx, values) -> list[str]:
 
 
 # ---- 8 clips ----
+VOICE_AT = 0.1  # a line starts this many seconds after its first picture
+SPOKEN_NOTE = "The person says this line, with their own voice and lips. Listen that every word is right: {}"
+
+
 def clip_shots(ctx: dict) -> list[tuple[dict, dict]]:
     """The shots that become an AI clip in this cost mode (it can be changed after a stop)."""
+    if rules.every_shot(spec(), ctx["cost_mode"]):
+        return [(b, s) for b, s in rules.shots(ctx["plan"]) if s["source"] != "real_clip" or (needs_ai(ctx, s) and config.live_media())]
     return [(b, s) for b, s in rules.shots(ctx["plan"])
             if s["source"] == "ai_clip" and ctx["cost_mode"] in rules.beat_spec(spec(), ctx["plan"]["template"], b["role"]).get("clip", [])]
 
 
+def find(ctx: dict, sid: str) -> tuple[dict, dict]:
+    return next((b, s) for b, s in rules.shots(ctx["plan"]) if s["id"] == sid)
+
+
+def speaks(ctx: dict, sid: str) -> bool:
+    """Whether the person in this clip says the line of the beat, with sound from the clip."""
+    return rules.speaks(*find(ctx, sid))
+
+
 def clip_needs(ctx: dict, sid: str) -> float:
-    return shot_seconds(ctx, sid) + spec()["clip"]["default_in"]
+    if not speaks(ctx, sid):
+        return shot_seconds(ctx, sid) + spec()["clip"]["default_in"]
+    line = ctx["shots"][sid].get("narrator") or ctx["voices"][find(ctx, sid)[0]["id"]]
+    return max(shot_seconds(ctx, sid), line["seconds"] + spec()["voice"]["pad_seconds"]) + spec()["clip"]["speak_room"]
+
+
+def first_frame(ctx: dict, t, sid: str) -> Path:
+    """The picture a clip starts with. Your own photo is cut to 9:16 first, so the video model does not invent the missing part."""
+    made = ctx["shots"][sid]
+    if not made.get("real"):
+        return t.file(made["file"])
+    if not made.get("frame"):
+        name, out = t.new_file("jpg")
+        with Image.open(t.file(made["file"])) as im:
+            ImageOps.fit(ImageOps.exif_transpose(im).convert("RGB"), (1080, 1920), Image.LANCZOS).save(out, "JPEG", quality=92)
+        made["frame"] = name
+    return t.file(made["frame"])
 
 
 def offer(ctx: dict, t, sid: str) -> dict:
     """The price of this clip with the model chosen for it, or for the cost mode."""
     choice = t.video_choice(ctx["cost_mode"])
-    return prices.quote(prices.model(ctx["shots"][sid].get("model") or choice["model"]), clip_needs(ctx, sid), choice["resolution"])
+    sound = speaks(ctx, sid)
+    return prices.quote(prices.model(ctx["shots"][sid].get("model") or choice["model"], sound), clip_needs(ctx, sid), choice["resolution"], sound)
 
 
 def motion(ctx: dict, t, sid: str) -> str:
     """The motion prompt; after a failed check also what was wrong."""
-    b, s = next((b, s) for b, s in rules.shots(ctx["plan"]) if s["id"] == sid)
+    b, s = find(ctx, sid)
     tries = ctx["shots"][sid].get("clip_tries", [])
     fix = f" The last try had this mistake, avoid it: {tries[-1]['fix']}" if tries and tries[-1].get("fix") else ""
-    return realism.story_motion(s, t.lessons(role=b["role"]).get("video", [])) + fix
+    lessons = t.lessons(role=b["role"]).get("video", [])
+    if s["source"] != "ai_clip" and not s["people"]:  # a real photo or the engraving
+        return realism.camera_motion(shows_engraving(ctx, b, s)) + fix
+    if rules.speaks(b, s):
+        return realism.speech_motion(s, b["vo"], lessons) + fix
+    safe = s if s["source"] == "ai_clip" else {**s, "motion": rules.CALM_PERSON}
+    return realism.story_motion(safe, lessons) + fix
 
 
 def clips_cost(ctx: dict, t, ids: list[str]) -> float:
     """What these clips cost with their checks. One that was already sent costs nothing more."""
-    return sum(config.CALL_PRICES["vision"] + (0 if t.video_sent(t.file(ctx["shots"][x]["file"]), motion(ctx, t, x), o := offer(ctx, t, x), scene=x)
+    return sum(config.CALL_PRICES["vision"] + (0 if t.video_sent(first_frame(ctx, t, x), motion(ctx, t, x), o := offer(ctx, t, x),
+                                                                                audio=speaks(ctx, x), scene=x)
                                                else o["cost"]) for x in ids)
 
 
@@ -685,17 +738,20 @@ async def check_clip(ctx: dict, t, s: dict, clip: Path, begin: float) -> dict:
         frames = [Path(tmp) / f"{i}.jpg" for i in range(3)]
         for at, out in zip((begin, (begin + end) / 2, end), frames):
             await asyncio.to_thread(editor._run, ["-ss", f"{max(at, 0):.2f}", "-i", str(clip), "-frames:v", "1", "-vf", "scale=720:-2", str(out)])
-        return await qc.check_clip(t, s["id"], [f for f in frames if f.is_file()], thing=thing(ctx), refs=refs)
+        engraved = shows_engraving(ctx, find(ctx, s["id"])[0], s) and "real" not in ctx["shots"][s["id"]]
+        return await qc.check_clip(t, s["id"], [f for f in frames if f.is_file()], thing=thing(ctx), refs=refs, engraving=ctx["plan"] if engraved else None)
 
 
 async def make_clip(ctx: dict, t, b: dict, s: dict) -> None:
     """One clip, checked and made again once if something is wrong. The tries are kept in the run, so a stop pays for nothing twice."""
-    sid, made = s["id"], ctx["shots"][s["id"]]
+    sid, made, sound = s["id"], ctx["shots"][s["id"]], speaks(ctx, s["id"])
+    if sound:
+        made.setdefault("narrator", ctx["voices"][b["id"]])
     tries = made.setdefault("clip_tries", [])
     while not tries or (tries[-1]["retry"] and len(tries) <= spec()["checks"]["new_tries"]):
         choice, prompt, (name, out) = offer(ctx, t, sid), motion(ctx, t, sid), t.new_file("mp4")
         try:
-            info = await t.video(t.file(made["file"]), prompt, choice, out, scene=sid, free=not config.live_media())
+            info = await t.video(first_frame(ctx, t, sid), prompt, choice, out, audio=sound, scene=sid, free=not config.live_media())
         except Blocked:
             if tries:  # no money for the second try: you see the first one with its reason
                 break
@@ -704,10 +760,28 @@ async def make_clip(ctx: dict, t, b: dict, s: dict) -> None:
         begin = min(spec()["clip"]["default_in"], max(choice["seconds"] - shot_seconds(ctx, sid), 0))
         tries.append({"fix": "", "retry": False, "reason": "", "badges": [["warn", "Clip not checked"]], "clip": name, "clip_prompt": prompt, "clip_in": round(begin, 2),
                       "clip_seconds": choice["seconds"], "clip_info": {"model": choice["name"], "seconds": choice["seconds"], "resolution": choice["resolution"], **info}})
+        if sound and config.live_media():
+            voice_name, wav = t.new_file("wav")
+            heard = await asyncio.to_thread(tts.from_clip, out, wav, t.file(made["narrator"]["file"]))
+            if heard:
+                begin = heard["begin"] - VOICE_AT
+                note = "The clip may end before the line does. Listen to the end." if heard["cut"] else ""
+                tries[-1].update(clip_in=round(begin, 2), voice={"file": voice_name, "seconds": heard["seconds"], "note": note})
         tries[-1].update(await check_clip(ctx, t, s, out, begin))
+        if sound and config.live_media():
+            if not tries[-1].get("voice"):
+                tries[-1].update(retry=True, reason=f"Nobody speaks in this clip. {tries[-1]['reason']}".strip(),
+                                 fix=f"the person did not speak. {tries[-1].get('fix', '')}".strip())
+            elif tries[-1]["voice"]["note"]:
+                tries[-1]["badges"].append(["warn", tries[-1]["voice"]["note"]])
     best = next((x for x in tries if not x["retry"]), tries[-1])
     flag = f"{best['reason']} Tried {len(tries)} time(s); look at it yourself." if best["retry"] else ""
-    made.update({k: best[k] for k in ("clip", "clip_prompt", "clip_in", "clip_seconds", "clip_info")}, clip_ok=False, clip_badges=best["badges"], clip_flag=flag)
+    made.update({k: best[k] for k in ("clip", "clip_prompt", "clip_in", "clip_seconds", "clip_info")}, clip_ok=False, clip_badges=best["badges"], clip_flag=flag,
+                keep_picture=bool(best.get("wrong_text")))
+    if made["keep_picture"]:  # better a picture with the right words than a clip with wrong ones
+        made.update(clip_flag="", clip_badges=[["warn", f"The engraving changed in the clip {len(tries)} time(s), so the video shows the picture with a slow zoom."]])
+    if sound:  # the captions and the length follow what the person really says; without speech the narrator is laid over it
+        ctx["voices"][b["id"]] = best.get("voice") or made["narrator"]
 
 
 async def clips(ctx, t):
@@ -727,11 +801,12 @@ async def ok_clips(ctx, t):
     board, choice = [], t.video_choice(ctx["cost_mode"])
     for b, s in clip_shots(ctx):
         made = ctx["shots"][s["id"]]
-        board.append({"id": s["id"], "role": b["role"], "kind": "clip", "file": made["clip"], "clip_in": made["clip_in"], "clip_max": clip_latest(ctx, s["id"]),
-                      "approved": made["clip_ok"], "note": "The voice is added in the edit; the clip itself has no sound." if s.get("talking") else "",
+        board.append({"id": s["id"], "role": b["role"], "kind": "clip", "file": made["file"] if made.get("keep_picture") else made["clip"], "clip_in": made["clip_in"], "clip_max": clip_latest(ctx, s["id"]),
+                      "approved": made["clip_ok"], "note": SPOKEN_NOTE.format(b["vo"]) if rules.speaks(b, s) else "",
                       "made": made["clip_info"], "motion": s.get("motion", ""), "badges": [*made["clip_badges"], *([["bad", made["clip_flag"]]] if made["clip_flag"] else [])],
                       "problem": ctx.get("problems", {}).get(s["id"]), "model": made.get("model") or choice["model"],
-                      "models": prices.options(clip_needs(ctx, s["id"]), choice["resolution"]), "actions": ["approve", "regenerate", "clip_set"]})
+                      "models": prices.options(clip_needs(ctx, s["id"]), choice["resolution"], rules.speaks(b, s)),
+                      "actions": ["approve", "regenerate", *([] if rules.speaks(b, s) or made.get("keep_picture") else ["clip_set"])]})
     return {"context": "Approve each clip and set where it starts. Not good? Make it again, also with another model; the price is next to each model. "
                        f"This video has cost {gift.money(t.run_cost())} so far.", "board": board, "fields": [], "warnings": []}
 
@@ -759,6 +834,8 @@ async def act_regenerate(ctx, t, item, payload):
     beat, s = next((b, s) for b, s in rules.shots(ctx["plan"]) if s["id"] == item)
     clip = payload.get("what") == "clip"
     key, text = ("motion", " ".join(str(payload.get("motion", "")).split())) if clip else ("image_prompt", text)
+    if clip and s["source"] != "ai_clip":  # only the camera moves; the app writes this text
+        text = ""
     if text and text != s.get(key):
         if new := new_problems(ctx, t, s, key, text):
             raise ValueError(" ".join(new))
@@ -768,7 +845,7 @@ async def act_regenerate(ctx, t, item, payload):
         return await make_shot(ctx, t, beat, s)
     made = ctx["shots"][item]
     if payload.get("model"):
-        made["model"] = prices.model(str(payload["model"]))["id"]
+        made["model"] = prices.model(str(payload["model"]), speaks(ctx, item))["id"]
     old = made.pop("clip_tries", [])
     try:
         gift.guard(t, ctx, "a new clip", clips_cost(ctx, t, [item]))
@@ -832,15 +909,16 @@ def effects(ctx: dict, t, starts: dict[str, tuple[float, float]]) -> list[dict]:
 async def assemble(ctx, t):
     p, segs, voices, start, starts = ctx["plan"], [], [], 0.0, {}
     beats, shot = {b["id"]: b for b in p["beats"]}, {s["id"]: s for _, s in rules.shots(p)}
-    moving = {s["id"] for _, s in clip_shots(ctx)}
+    moving = {s["id"] for _, s in clip_shots(ctx) if not ctx["shots"][s["id"]].get("keep_picture")}
     for row in rules.lengths(p, spec(), spoken(ctx)):
         b = beats[row["id"]]
-        voices.append(editor.Voice(start + 0.1, t.file(ctx["voices"][row["id"]]["file"]), b["vo"], b["caption_y"], b["caption_mode"]))
+        voices.append(editor.Voice(start + VOICE_AT, t.file(ctx["voices"][row["id"]]["file"]), b["vo"], b["caption_y"], b["caption_mode"]))
         for s in row["shots"]:
             made = ctx["shots"][s["id"]]
             file = made["clip"] if s["id"] in moving else made["file"]
             if file.endswith(".mp4"):
-                segs.append(editor.Segment("clip", t.file(file), s["seconds"], clip_in=made["clip_in"], mute=True))
+                segs.append(editor.Segment("clip", t.file(file), s["seconds"], mute=True,
+                                           clip_in=made["clip_in"] if speaks(ctx, s["id"]) else min(made["clip_in"], clip_latest(ctx, s["id"]))))
             else:
                 segs.append(editor.Segment("still", t.file(file), s["seconds"], zoom=shot[s["id"]].get("zoom", "in")))
             starts[s["id"]] = (start, editor.frames(s["seconds"]) / editor.FPS)
@@ -869,7 +947,7 @@ async def ok_video(ctx, t):
         warn.append(f"No sound file for: {', '.join(ctx['no_sound'])}. Put for example {ctx['no_sound'][0]}.mp3 into the folder sfx of this workspace's files.")
     text = f"Watch it once with sound. This video cost {gift.money(t.run_cost())}." if config.live_media() else \
         "A free test video: check the story, the order of the shots and the timing. Do not post it."
-    return {"context": text, "file": ctx["video"], "warnings": warn, "fields": [dict(key="caption", label="TikTok caption", value=ctx["plan"]["caption"], long=True)]}
+    return {"context": text, "file": ctx["video"], "can_edit": True, "warnings": warn, "fields": [dict(key="caption", label="TikTok caption", value=ctx["plan"]["caption"], long=True)]}
 
 
 async def ready(ctx, t):
@@ -886,7 +964,7 @@ async def ready(ctx, t):
 
 # ---- how a run starts ----
 def from_text(wish, t):
-    return {"cost_mode": t.video_settings().get("cost_mode") or spec()["default_cost_mode"], "wish": wish}
+    return {"cost_mode": spec()["default_cost_mode"], "wish": wish}
 
 
 def make_bot(style) -> dict:
@@ -905,7 +983,7 @@ def make_bot(style) -> dict:
              node("ok_voice", "Voice OK?", "human", 9, 0, "You listen and change single lines. Skipped in a dry run."),
              node("shots", "Shots", "ai", 10, 0, "Your real clips and photos; pictures for the rest, each checked and made again once if needed."),
              node("ok_shots", "Shots OK?", "human", 11, 0, "You approve each picture and choose where your clips start."),
-             node("clips", "AI clips", "ai", 12, 0, "Only now: 0-2 clips, depending on the cost mode. Three frames of each are checked."),
+             node("clips", "AI clips", "ai", 12, 0, "Turns the pictures into real video clips: all of them, or 0-2, depending on the cost mode. Three frames of each are checked."),
              node("ok_clips", "Clips OK?", "human", 13, 0, "You approve each clip and set where it starts."),
              node("assemble", "Edit", "rule", 14, 0, "1080x1920, moving hook, captions, label, end card, sounds, music. Free."),
              node("ok_video", "Video OK?", "human", 15, 0, "You watch the story and the timing."),
@@ -914,7 +992,7 @@ def make_bot(style) -> dict:
         id=b["id"], name=b["name"], job=b["job"], words=b["words"], allow=["ai", "media", "profile", "products", "outbox"],
         defaults={"budget": 50.0, "every_days": 0}, can_repeat=True,
         inputs=[dict(key="template", label="Story template", type="select", options=["next in turn", *names]),
-                dict(key="cost_mode", label="Cost mode", type="select", options=modes),
+                dict(key="cost_mode", label="Cost mode", type="select", options=sorted(modes, key=lambda m: m != style.spec["default_cost_mode"])),
                 dict(key="wish", label="Special wish (optional)", type="line", optional=True)],
         title=lambda i, store: f"UGC story ({i.get('cost_mode', '')})", from_text=from_text,
         nodes=nodes, edges=[f"{a['id']}>{z['id']}" for a, z in zip(nodes, nodes[1:])],
@@ -924,4 +1002,4 @@ def make_bot(style) -> dict:
         validate=dict(ok_variant=check_variant, ok_plan=check_plan, ok_places=check_places, ok_shots=check_shots, ok_clips=check_clips,
                       ok_video=gift.check_video),
         actions=dict(approve=act_approve, regenerate=act_regenerate, clip_set=act_clip_set, line=act_line), estimate=estimate,
-        model_slots=[m for m in modes if any(m in b.get("clip", []) for x in style.spec["templates"].values() for b in x["beats"])], retry_settable={"cost_mode": modes})
+        model_slots=[m for m in modes if rules.every_shot(style.spec, m) or any(m in b.get("clip", []) for x in style.spec["templates"].values() for b in x["beats"])], retry_settable={"cost_mode": modes})

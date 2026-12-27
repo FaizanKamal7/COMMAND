@@ -269,7 +269,7 @@ def test_single_take_length_follows_the_spoken_line_and_needs_sound(client):
 
 def test_defaults_per_style_and_cost_mode(client, monkeypatch):
     m = client.get(f"/api/ws/{E}/models").json()
-    assert set(m["slots"]) == {"single_take", "full", "lean"} and m["free"] and all(s["model"].startswith("gemini/") for s in m["slots"].values())
+    assert set(m["slots"]) == {"single_take", "video", "full", "lean"} and m["slots"]["video"]["audio"] and m["free"] and all(s["model"].startswith("gemini/") for s in m["slots"].values())
     before = client.get(f"/api/ws/{E}/experiments").json()["styles_data"]["story_gift"]["estimate"]
     post(client, f"ws/{E}/models/default", dict(slot="lean", model="google/veo-3.1-lite", resolution="1080p"))
     assert tools().video_choice("lean") == {"model": "google/veo-3.1-lite", "resolution": "1080p"}

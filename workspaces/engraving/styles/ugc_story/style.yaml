@@ -10,12 +10,13 @@ bot:
   name: UGC story
   job: Plans every shot of a 25-35 s UGC story from a template, for wallets, tumblers and all other products.
   words: ugc template geldbörse becher tumbler wallet everyday maker
-# true: the bot stops before it could pay for anything. Set it to false only for a paid test you have decided on.
-dry_run_only: true
+# true: the bot stops before it could pay for anything. Unlocked by the owner on 27 December 2026.
+dry_run_only: false
 total_seconds: [25, 35]
 
 # The beats of each template, in order. min/max: seconds. people: who may appear (cast keys). product: none, small or hero.
 # clip: cost modes in which this beat may have ONE AI clip. engraving: the engraving is shown and read out here.
+# talk: in the mode "video" the person says this line to the camera, with moving lips.
 # source: what the shots of this beat must be; without it the plan decides. optional: the plan may leave the beat out.
 templates:
   gift_story:
@@ -26,7 +27,7 @@ templates:
     angles: [partner_funny, partner_romantic, dad_wholesome, dad_funny, friend_funny, anniversary, long_distance]
     words_total: [52, 74]
     beats:
-      - {role: hook, min: 3.0, max: 6.8, shots: [1, 2], people: [giver], product: none, caption_mode: kinetic_hook, clip: [full],
+      - {role: hook, min: 3.0, max: 6.8, shots: [1, 2], people: [giver], product: none, caption_mode: kinetic_hook, clip: [full], talk: true,
          job: the giver talks to the camera and names a problem the viewer knows}
       - {role: problem, min: 2.0, max: 4.5, shots: [1, 2], people: [receiver], product: none, job: no idea what to give, or his old worn item}
       - {role: discovery, min: 1.8, max: 4.0, shots: [1, 2], people: [giver], product: small, job: the giver finds the product}
@@ -45,7 +46,7 @@ templates:
     angles: [self_treat]
     words_total: [50, 72]
     beats:
-      - {role: hook, min: 3.0, max: 6.0, shots: [1, 2], people: [giver], product: small, caption_mode: kinetic_hook, clip: [full],
+      - {role: hook, min: 3.0, max: 6.0, shots: [1, 2], people: [giver], product: small, caption_mode: kinetic_hook, clip: [full], talk: true,
          job: a POV line or a bold statement}
       - {role: morning, min: 3.0, max: 5.5, shots: [1, 2], people: [giver], product: small, job: the morning routine with the product}
       - {role: use_1, min: 2.5, max: 5.0, shots: [1, 2], people: [giver], product: small, clip: [lean, full], job: first short moment of use}
@@ -112,7 +113,7 @@ captions:
 
 # A check that fails makes the picture or clip once more. Then you decide.
 checks: {new_tries: 1}
-clip: {default_in: 0.5}    # the first moment of an AI clip often looks stiff
+clip: {default_in: 0.5, speak_room: 1.0}    # the first moment of an AI clip often looks stiff; room around a spoken line
 
 # Files named like this (box_lid.mp3, box_lid-2.wav) in data/files/<workspace>/sfx/. db: how loud. Without a file there is no sound.
 sound_effects:
@@ -135,10 +136,12 @@ audio: {lufs: -14, ambient_db: -20, ambience_db: -30, ambience_duck_db: -6}
 
 # Rough cost of one gift_story in US dollars without its AI clips; the app adds them at the price of the chosen model.
 cost_modes:
+  # every_shot: every picture becomes a real video clip, one shot per beat, and the person in a talk beat really speaks.
+  video: {label: "Video: every shot is a real video clip", estimate: 0.55, every_shot: true}
   full: {label: "Full: up to 2 AI clips", estimate: 0.72}
   lean: {label: "Lean: 1 AI clip", estimate: 0.72}
   stills_only: {label: "Stills only: no AI clip", estimate: 0.72}
-default_cost_mode: lean
+default_cost_mode: video
 
 variants:
   template: [gift_story, everyday_carry, maker_process]

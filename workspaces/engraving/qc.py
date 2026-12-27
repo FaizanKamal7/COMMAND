@@ -174,8 +174,9 @@ async def check_story(t, sid: str, image: Path, *, thing: str, size: str = "", r
     return out
 
 
-async def check_clip(t, sid: str, frames: list[Path], *, thing: str, refs: list[Path] = ()) -> dict:
-    """Check the start, middle and end of a clip. refs: product photos, if the product is in it."""
+async def check_clip(t, sid: str, frames: list[Path], *, thing: str, refs: list[Path] = (), engraving: dict | None = None) -> dict:
+    """Check the start, middle and end of a clip. refs: product photos, if the product is in it.
+    engraving: the plan, if the clip shows the readable engraving; it must still be right at the end."""
     if not config.live_media():
         return {"badges": [["info", "Clip check skipped in dry run"]], "retry": False, "reason": ""}
     intro = f"The first {len(frames)} images are frames of one video clip in order: start, middle, end. "
@@ -184,4 +185,15 @@ async def check_clip(t, sid: str, frames: list[Path], *, thing: str, refs: list[
     answer = await _look(t, sid, _ask_json(intro, {k: q.format(thing=thing) for k, q in CLIP.items()}), [*frames, *refs])
     if answer.get("_skipped"):
         return {"badges": [["warn", f"Clip not checked: {answer['_skipped']}"]], "retry": False, "reason": ""}
-    return _verdict(answer, CLIP_BAD, set(CLIP), "Clip check passed (3 frames)")
+    out = _verdict(answer, CLIP_BAD, set(CLIP), "Clip check passed (3 frames)")
+    if engraving and frames:
+        a = await _look(t, sid, READ.format(thing=thing), [frames[-1]])
+        if a.get("_skipped"):
+            out["badges"].append(["warn", f"Engraving not checked: {a['_skipped']}"])
+        elif engraving_matches(str(a.get("text", "")), engraving):
+            out["badges"].append(["ok", "Engraving still reads correctly"])
+        else:
+            out["badges"].append(["bad", f'Engraving reads "{a.get("text", "")}"'[:160]])
+            out.update(retry=True, wrong_text=True, fix=(out.get("fix", "") + " the engraved text changed.").strip(),
+                       reason=(out["reason"] + " The engraving changes in the clip.").strip())
+    return out

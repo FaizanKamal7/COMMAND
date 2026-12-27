@@ -1,9 +1,11 @@
 """ugc_story: products, templates, the plan and its rules, the critic, your own footage, the bible, the checks of pictures and
 clips, the hook, captions, end card and sounds, and a free test video per template. Google is always replaced."""
+import array
 import base64
 import copy
 import io
 import json
+import math
 import random
 from pathlib import Path
 
@@ -426,9 +428,9 @@ def test_a_paid_maker_video_waits_for_real_laser_footage(client, monkeypatch, tm
     decide(client, r["id"], product_id="stilvan_cognac_20", angle="maker", engraving_tone="warm", occasion="none", code=409)
 
 
-def paid_world(client, monkeypatch, jpg, answers):
+def paid_world(client, monkeypatch, jpg, answers, mode="lean", mute=()):
     """Everything that costs money is replaced by a stand-in that remembers what it was asked. answers(shot, prompt, number of the
-    question) -> what the vision model finds wrong."""
+    question) -> what the vision model finds wrong. mute: numbers of the clips with sound in which nobody speaks."""
     buf, seen, now = io.BytesIO(), {"pictures": [], "checks": [], "clips": [], "lines": []}, {}
     Image.new("RGB", (64, 112), "brown").save(buf, "JPEG")
 
@@ -438,7 +440,8 @@ def paid_world(client, monkeypatch, jpg, answers):
 
     async def video(picture, prompt, seconds, resolution, model, *, audio=False, job=None, note=None):
         seen["clips"].append((prompt, seconds, audio))
-        editor._run(["-f", "lavfi", "-i", f"testsrc=s=360x640:d={seconds}:r=24", "-c:v", "libx264", "-preset", "ultrafast", str(store().files / "stand-in.mp4")])
+        spoken = ["-f", "lavfi", "-i", "sine=f=300:d=4,adelay=600,apad", "-shortest", "-c:a", "aac"] if audio and len(seen["clips"]) not in mute else []
+        editor._run(["-f", "lavfi", "-i", f"testsrc=s=360x640:d={seconds}:r=24", *spoken, "-c:v", "libx264", "-preset", "ultrafast", str(store().files / "stand-in.mp4")])
         return (store().files / "stand-in.mp4").read_bytes(), 0.25
 
     async def speak(text, out, style, rate=15.0):
@@ -473,7 +476,7 @@ def paid_world(client, monkeypatch, jpg, answers):
         person.update(front=f"{person['key']}-front.jpg", half="", front_ok=True, half_ok=True)
         (store().files / person["front"]).write_bytes(buf.getvalue())
     store().save_cast(cast)
-    rid = post(client, f"ws/{E}/bots/ugc_story/run", {"inputs": {"template": "gift_story", "cost_mode": "lean"}})["id"]
+    rid = post(client, f"ws/{E}/bots/ugc_story/run", {"inputs": {"template": "gift_story", "cost_mode": mode}})["id"]
     r = settle(client, rid)
     assert "A paid video costs about $" in r["steps"]["ok_variant"]["output"]["context"], r["steps"]
     decide(client, rid, angle="partner_funny", engraving_tone="funny", occasion="none", product_id="stilvan_cognac_20")
@@ -602,6 +605,100 @@ def test_too_little_money_for_clips_can_go_on_with_pictures(client, monkeypatch,
     assert r["steps"]["ok_clips"]["status"] == "skipped" and "clip" not in r["steps"]["assemble"]["output"]["Error"]
 
 
+def approve_until(client, rid, r, last):
+    while waiting(r) != last:
+        step = waiting(r)
+        for b in r["steps"][step]["output"].get("board", []):
+            if "approve" in b["actions"]:
+                act(client, rid, b["id"], "approve", approved=True, what=b["kind"])
+        decide(client, rid)
+        r = settle(client, rid)
+        assert r["status"] == "waiting", r["steps"]
+    return r
+
+
+def test_the_video_mode_moves_every_shot_and_the_person_speaks(client, monkeypatch, jpg):
+    def answers(sid, prompt, n):
+        if sid == "B5a" and prompt.startswith("Read the text") and n > 2:  # right in the picture, wrong in both clips
+            return {"text": "Festgeschnalt", "readable": True}
+        return good(prompt)
+    rid, seen, r = paid_world(client, monkeypatch, jpg, answers, mode="video", mute=(1,))
+    r = approve_until(client, rid, r, "ok_clips")
+    board, made = {b["id"]: b for b in r["steps"]["ok_clips"]["output"]["board"]}, r["ctx"]["shots"]
+    assert len(board) == len(r["ctx"]["plan"]["beats"]) == 8 and all(x["clip"].endswith(".mp4") for x in made.values())
+    spoken = [c for c in seen["clips"] if c[2]]
+    assert len(spoken) == 2 and all("Du suchst ein Geschenk" in c[0] and "No sound" not in c[0] for c in spoken) and "did not speak" in spoken[1][0]
+    voice = r["ctx"]["voices"]["B1"]  # the sound of the clip replaced the narrator
+    assert voice != made["B1a"]["narrator"] and 3.9 < voice["seconds"] < 4.4 and abs(made["B1a"]["clip_in"] - 0.45) < 0.05
+    assert "clip_set" not in board["B1a"]["actions"] and "clip_set" in board["B2a"]["actions"]
+    assert made["B4a"]["real"] and any("Only the camera moves" in c[0] for c in seen["clips"])
+    assert made["B5a"]["keep_picture"] and board["B5a"]["file"] == made["B5a"]["file"]
+    kept = {}
+    monkeypatch.setattr(editor, "build", lambda segs, voices, *a, **k: (kept.update(segs=segs, voices=voices), (_ for _ in ()).throw(ValueError("stop")))[1])
+    for b in board.values():
+        act(client, rid, b["id"], "approve", approved=True, what="clip")
+    decide(client, rid)
+    settle(client, rid)
+    assert [s.kind for s in kept["segs"]] == ["clip"] * 4 + ["still"] + ["clip"] * 3
+    assert kept["voices"][0].file.name == voice["file"] and kept["segs"][0].clip_in == made["B1a"]["clip_in"]
+
+
+def test_a_free_test_video_in_the_video_mode(client, monkeypatch):
+    monkeypatch.setattr(config, "DRY_RUN", True)
+    monkeypatch.setattr(httpx, "AsyncClient", None)  # nobody is called
+    build = editor.build
+    monkeypatch.setattr(editor, "build", lambda *a, **k: build(*a, **{**k, "preview": True}))
+    rid = post(client, f"ws/{E}/bots/ugc_story/run", {"inputs": {"template": "gift_story", "cost_mode": "video"}})["id"]
+    r = settle(client, rid)
+    decide(client, rid, angle="partner_funny", engraving_tone="funny", occasion="none", product_id="stilvan_cognac_20", cast_id="cast_couple_30s_01")
+    r = approve_until(client, rid, settle(client, rid), "ok_video")
+    tl = timeline.load(store().files / "videos" / str(rid))
+    assert len([i for i in tl["items"] if i["kind"] == "clip" and i["id"].startswith("shot-")]) == 8
+    assert r["steps"]["ok_video"]["output"]["can_edit"] and 24 < media.probe(store().files / r["ctx"]["video"])[0] < 36
+    assert store().run_cost(rid) == 0
+
+
+@pytest.mark.parametrize("name", TEMPLATES)
+def test_plans_for_the_video_mode(name):
+    p = example(name, "video")
+    assert errors(p) == "" and rules.total_seconds(rules.lengths(p, SPEC), SPEC) <= 35
+    assert all(len(b["shots"]) == 1 or any(s["source"] == "real_clip" for s in b["shots"]) for b in p["beats"])
+    assert not [s for b, s in rules.shots(p) if s["source"] == "ai_still" and b["role"] != "engraving"]
+    assert [b["role"] for b, s in rules.shots(p) if rules.speaks(b, s)] == ([] if name == "maker_process" else ["hook"])
+
+
+def test_the_video_mode_is_the_default(client, monkeypatch):
+    assert SPEC["default_cost_mode"] == "video" and flows.bots.ALL[E].bot("ugc_story")["inputs"][1]["options"][0] == "video"
+    monkeypatch.setattr(config, "OPENROUTER_API_KEY", "o")
+    t = flows.Tools(flows.bots.ALL[E], flows.bots.ALL[E].bot("ugc_story"), 0)
+    assert t.video_choice("video")["model"] == config.CHEAP_VIDEO_MODEL
+    store().save_settings("_models", {"full": {"model": "alibaba/wan-3.0", "resolution": "720p"}})
+    assert t.video_choice("video")["model"] == "alibaba/wan-3.0"
+
+
+# ---- the end of a voice line ----
+def tone(seconds, rate=24000, level=9000):
+    return [int(level * math.sin(i * .08)) for i in range(int(seconds * rate))]
+
+
+def test_a_voice_line_ends_without_a_click():
+    rate = 24000
+    raw = array.array("h", tone(1.0) + [0] * int(.1 * rate) + tone(.05) + [0] * int(.4 * rate) + [30000, -30000] * 60).tobytes()
+    out = array.array("h", tts.tidy(raw, rate))
+    assert 1.15 < len(out) / rate < 1.35 and max(out) < 10000  # the click is gone, a short last consonant stays
+    assert not any(out[-int(.05 * rate):]) and max(map(abs, out[-int(.06 * rate):])) < 2500
+    cut = array.array("h", tts.tidy(array.array("h", tone(1.0)).tobytes(), rate))  # speech that stops hard is faded out
+    assert max(abs(a - b) for a, b in zip(cut, cut[1:])) < 1200 and cut[-1] == 0
+    assert tts.tidy(bytes(4801), rate) == bytes(4800)
+
+
+def test_a_voice_that_comes_as_a_wav_file_has_no_header_noise(tmp_path):
+    sound = array.array("h", tone(.5)).tobytes()
+    tts.write_wav(tmp_path / "a.wav", sound, 22050)
+    data = (tmp_path / "a.wav").read_bytes() + b"LIST" + (26).to_bytes(4, "little") + b"x" * 26
+    assert tts.pcm_of(data, 24000) == (sound, 22050) and tts.pcm_of(sound, 24000) == (sound, 24000)
+
+
 @pytest.mark.parametrize("name, product", [("gift_story", "stilvan_cognac_20"), ("everyday_carry", "stilvan_tumbler_black"),
                                            ("maker_process", "stilvan_cognac_20")])
 def test_dry_run_makes_a_video_for_every_template(client, monkeypatch, jpg, name, product):
@@ -650,6 +747,7 @@ def test_dry_run_makes_a_video_for_every_template(client, monkeypatch, jpg, name
 
 
 def test_the_bot_stops_before_it_could_pay(client, monkeypatch):
+    monkeypatch.setitem(SPEC, "dry_run_only", True)  # the lock still works when it is switched on again
     monkeypatch.setattr(config, "GEMINI_API_KEY", "g")
     monkeypatch.setattr(httpx, "AsyncClient", None)
     rid = post(client, f"ws/{E}/bots/ugc_story/run", {"inputs": {"template": "gift_story", "cost_mode": "lean"}})["id"]
@@ -724,6 +822,7 @@ def test_estimates(client):
     for name in TEMPLATES:
         still, lean, full = (recipe.estimate(t, m, name) for m in ("stills_only", "lean", "full"))
         assert 0.2 < still < lean <= full, name
+        assert recipe.estimate(t, "video", name) > still
     assert abs(recipe.estimate(t, "stills_only") - SPEC["cost_modes"]["stills_only"]["estimate"]) < 0.1  # the number in style.yaml is still right
     label = client.get(f"/api/ws/{E}/models").json()["slots"]["lean"]["label"]
     assert "UGC story" in label and "lean" in label

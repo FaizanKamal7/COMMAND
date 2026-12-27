@@ -20,7 +20,7 @@ def info(address: str) -> dict:
         "label_set": bool(config.HOST_LABEL),
         "system": "Docker container" if docker else f"{platform.system()} {platform.release()}",
         "address": address,
-        "private": not config.APP_PASSWORD,
+        "private": not config.DOMAIN,
         "python": platform.python_version(),
         "folder": str(config.ROOT),
         "process": os.getpid(),

@@ -146,8 +146,25 @@ CALM = ("Framing: the face is in the upper third of the picture and fully visibl
         "words are laid over it later.")
 
 
+def speech_motion(shot: dict, line: str, lessons: list[str] | None = None) -> str:
+    """The motion prompt of a clip in which the person really says the line: the lips fit, because the clip makes its own voice."""
+    said = " ".join(line.replace('"', "").split())
+    return " ".join([(shot.get("motion") or "").strip(), TALKS,
+                     f'After a short breath the person says in German, word for word and nothing else: "{said}" The voice is warm, natural and '
+                     "relaxed, native German, like telling a friend. The lips match every word. After the last word the person is silent and keeps "
+                     "looking at the camera. Only this one voice and very quiet room tone: no music, no other sounds.",
+                     STORY_MOTION.replace("No readable text. No sound.", "No subtitles, no readable text."), *(["Also: " + " ".join(lessons)] if lessons else [])])
+
+
+def camera_motion(engraving: bool = False) -> str:
+    """For a real photo or the engraving: only the camera moves, so nothing about the product can change."""
+    text = "The engraved text stays exactly as in the first frame, letter by letter, sharp and still." if engraving else "No new text appears."
+    return ("Nothing in the picture moves. Only the camera moves: one slow, steady push-in with a slight parallax, soft light on the material. No cuts, "
+            f"no zoom bursts, no hands, no people. The object keeps its exact shape, size, colour and position. {text} No sound.")
+
+
 def story_motion(shot: dict, lessons: list[str] | None = None) -> str:
-    """The motion prompt of an AI clip. A person who talks is heard only through the voiceover, so the clip has no sound."""
+    """The motion prompt of an AI clip without sound. Used for a talking person only if the clip cannot carry the whole line."""
     return " ".join([(shot.get("motion") or "").strip(), *([TALKS] if shot.get("talking") else []), STORY_MOTION, *(["Also: " + " ".join(lessons)] if lessons else [])])
 
 

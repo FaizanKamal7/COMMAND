@@ -1,4 +1,3 @@
-import base64
 import time
 from types import SimpleNamespace as NS
 
@@ -15,7 +14,7 @@ E = "engraving"
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
-    for key, value in dict(DATA=tmp_path, STEP_DELAY=0, CLAUDE_API_KEY="", ANTHROPIC_API_KEY="", GEMINI_API_KEY="", APP_PASSWORD="",
+    for key, value in dict(DATA=tmp_path, STEP_DELAY=0, CLAUDE_API_KEY="", ANTHROPIC_API_KEY="", GEMINI_API_KEY="", DOMAIN="",
                            OPENROUTER_API_KEY="", FAL_KEY="", VIDEO_POLL=0).items():
         monkeypatch.setattr(config, key, value)
 
@@ -215,7 +214,7 @@ def test_system_page(client):
 def test_access(client, monkeypatch):
     assert client.post("/api/workspaces", json={"name": "abc"}).status_code == 403
     assert client.get("/api/system", headers={"Host": "shop.example.com"}).status_code == 403
-    monkeypatch.setattr(config, "APP_PASSWORD", "pw")
-    assert client.get("/api/system").status_code == 401
-    ok = {"Authorization": "Basic " + base64.b64encode(b"admin:pw").decode(), "Host": "shop.example.com"}
-    assert client.get("/api/system", headers=ok).status_code == 200
+    monkeypatch.setattr(config, "DOMAIN", "shop.example.com")  # no sign-in, only the known address
+    r = client.get("/api/system", headers={"Host": "shop.example.com"})
+    assert r.status_code == 200 and not r.json()["host"]["private"]
+    assert client.get("/api/system", headers={"Host": "other.example.com"}).status_code == 403

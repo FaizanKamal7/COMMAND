@@ -1,5 +1,4 @@
 import asyncio
-import base64
 import datetime
 import re
 import secrets
@@ -30,25 +29,13 @@ app.include_router(video_api.router)
 app.include_router(music_api.router)
 
 
-def _password_ok(request: Request) -> bool:
-    try:
-        scheme, token = request.headers.get("authorization", "").split(" ", 1)
-        user, password = base64.b64decode(token).decode().split(":", 1)
-    except ValueError:
-        return False
-    return (scheme.lower() == "basic" and secrets.compare_digest(user.encode(), config.APP_USER.encode())
-            and secrets.compare_digest(password.encode(), config.APP_PASSWORD.encode()))
-
-
 @app.middleware("http")
 async def guard(request: Request, call_next):
     if request.url.path == "/health":
         return await call_next(request)
-    if config.APP_PASSWORD:
-        if not _password_ok(request):
-            return Response("Sign in", 401, {"WWW-Authenticate": 'Basic realm="Bot Control"'})
-    elif request.url.hostname not in ("localhost", "127.0.0.1"):
-        return Response("Set APP_PASSWORD in .env before you open this app from another address.", 403)
+    # There is no sign-in. The app answers only to its own address, so a foreign website cannot reach it under another name.
+    if request.url.hostname not in ("localhost", "127.0.0.1", config.DOMAIN):
+        return Response("This address is not known. Set DOMAIN in .env to the address you open the app with.", 403)
     # Other websites cannot add this header, so they cannot press your buttons.
     if request.method != "GET" and request.headers.get("x-app") != "1":
         return JSONResponse({"detail": "Missing X-App header."}, 403)
@@ -713,7 +700,7 @@ def get_experiments(ws: str):
             continue
         every = w.settings(b)["every_days"]
         modes = style.spec.get("cost_modes", {})
-        mode = style.spec.get("default_cost_mode") if b["style"] == "single_take" else settings.get("cost_mode", style.spec.get("default_cost_mode"))
+        mode = style.spec.get("default_cost_mode") if b["style"] in ("single_take", "ugc_story") else settings.get("cost_mode", style.spec.get("default_cost_mode"))
         est = modes.get(mode, {}).get("estimate", 0)
         if b.get("estimate") and mode in modes:
             try:
@@ -754,12 +741,12 @@ def save_video_settings(ws: str, body: VideoSettings):
 
 # ---- video models: prices, defaults, comparisons ----
 def slots(w) -> dict[str, dict]:
-    """Where a default model can be set: single_take (needs sound) and every cost mode with AI clips."""
+    """Where a default model can be set: single_take and video (both need sound) and every cost mode with AI clips."""
     out = {}
     for b in w.bots():
         for slot in b.get("model_slots", []):
             names = [x["name"] for x in w.bots() if slot in x.get("model_slots", [])]  # story styles share the model of a cost mode
-            out[slot] = {"label": "Video maker (single_take)" if slot == "single_take" else f"{' and '.join(names)}, {slot} mode", "audio": slot == "single_take",
+            out[slot] = {"label": "Video maker (single_take)" if slot == "single_take" else f"{' and '.join(names)}, {slot} mode", "audio": slot in ("single_take", "video"),
                          **flows.video_choice(w, slot)}
     return out
 

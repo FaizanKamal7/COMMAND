@@ -17,6 +17,16 @@ def beat_spec(spec: dict, template: str, role: str) -> dict | None:
     return next((b for b in spec["templates"][template]["beats"] if b["role"] == role), None)
 
 
+def every_shot(spec: dict, mode: str) -> bool:
+    """Whether this cost mode turns every picture into a video clip."""
+    return bool(spec["cost_modes"].get(mode, {}).get("every_shot"))
+
+
+def speaks(beat: dict, shot: dict) -> bool:
+    """Whether the person in this shot says the whole line of the beat."""
+    return bool(shot.get("talking")) and shot["source"] == "ai_clip" and len(beat["shots"]) == 1
+
+
 def shots(plan: dict) -> list[tuple[dict, dict]]:
     """(beat, shot) in the order of the video."""
     return [(b, s) for b in plan["beats"] for s in b["shots"]]
@@ -40,14 +50,16 @@ def normalize(made: dict, spec: dict, variant: dict, mode: str) -> dict:
     if not isinstance(beats, list) or not all(isinstance(b, dict) and isinstance(b.get("shots"), list)
                                               and all(isinstance(s, dict) for s in b["shots"]) for b in beats):
         return made
-    open_shots, count = {}, 0
+    open_shots, count, all_clips = {}, 0, every_shot(spec, mode)
     for b in beats:
         sp, clips = beat_spec(spec, variant["template"], b.get("role")) or {}, 0
         b["caption_mode"] = sp.get("caption_mode", "single_word")
         hero = b["caption_mode"] != "kinetic_hook" and any(s.get("product_visible") == "hero" for s in b["shots"])
         b["caption_y"] = sp.get("caption_y", 0.68 if hero else 0.52)  # words do not lie on a product in the middle
+        if all_clips:
+            _one_clip(b, sp)
         for s in b["shots"]:
-            if s.get("source") == "ai_clip":
+            if s.get("source") == "ai_clip" and not all_clips:
                 clips += 1
                 if clips > 1 or mode not in sp.get("clip", []):
                     s["source"], s["talking"] = "ai_still", False
@@ -64,6 +76,27 @@ def normalize(made: dict, spec: dict, variant: dict, mode: str) -> dict:
     return made
 
 
+CALM_PERSON = "Small natural movement: breathing, a blink, a slight turn of the head and a small smile. Gentle handheld sway."
+CALM_THING = "Nothing in the picture moves. Only the camera moves: a slow, steady push-in."
+
+
+def _one_clip(b: dict, sp: dict) -> None:
+    """For a video in which every shot is a clip: one longer shot per beat, and the person in a talk beat speaks. Your own clips stay."""
+    if not b["shots"]:
+        return
+    if not any(s.get("source") == "real_clip" for s in b["shots"]):
+        b["shots"] = [next((s for s in b["shots"] if s.get("product_visible") == "hero"), b["shots"][0])]
+    for s in b["shots"]:
+        text = bool(sp.get("engraving")) and s.get("product_visible") == "hero"
+        if s.get("source") == "ai_still" and not text:
+            s["source"] = "ai_clip"
+        elif s.get("source") == "ai_clip" and text:  # the picture shows the exact text; the app adds the camera movement
+            s["source"] = "ai_still"
+        if s["source"] == "ai_clip":
+            s["motion"] = str(s.get("motion") or "").strip() or (CALM_PERSON if s.get("people") else CALM_THING)
+        s["talking"] = bool(sp.get("talk")) and s["source"] == "ai_clip" and isinstance(s.get("people"), list) and len(s["people"]) == 1
+
+
 # ---- how long everything is ----
 def lengths(plan: dict, spec: dict, spoken: dict[str, float] | None = None) -> list[dict]:
     """Seconds of every beat and shot. spoken: the real length of each beat's line; without it, it is estimated.
@@ -72,7 +105,8 @@ def lengths(plan: dict, spec: dict, spoken: dict[str, float] | None = None) -> l
     for b in plan["beats"]:
         sp = beat_spec(spec, plan["template"], b["role"])
         want = (spoken or {}).get(b["id"], compliance.estimate_seconds(b["vo"], voice["chars_per_second"])) + voice["pad_seconds"]
-        rows.append({"id": b["id"], "seconds": max(sp["min"], want), "max": sp["max"], "shots": b["shots"]})
+        fixed = any(speaks(b, s) for s in b["shots"])  # a clip that speaks is as long as its line
+        rows.append({"id": b["id"], "seconds": max(sp["min"], want), "max": 0 if fixed else sp["max"], "shots": b["shots"]})
     card = spec["end_card"]
     low = spec["total_seconds"][0] - card["seconds"] + card["dissolve_frames"] / editor.FPS
     for _ in range(20):
