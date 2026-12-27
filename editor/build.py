@@ -21,7 +21,8 @@ ROOT = HERE.parent
 WORK = HERE / ".build"
 OUT = ROOT / "app" / "static" / "freecut"
 BASE = "/editor/_app/"
-FONTS = {"Montserrat ExtraBold": "Montserrat-ExtraBold.ttf", "Lora SemiBold": "Lora-SemiBold.ttf"}
+FONTS = {"Montserrat ExtraBold": "Montserrat-ExtraBold.ttf", "Montserrat Medium Italic": "Montserrat-MediumItalic.ttf",
+         "Lora SemiBold": "Lora-SemiBold.ttf"}
 # phonemizer (used by kokoro-js) contains eSpeak NG, which is GPL. These AI tools are not needed here, so all are left out.
 STUBBED = ("kokoro-js", "phonemizer", "@huggingface/transformers", "onnxruntime-web")
 FORBIDDEN = re.compile(r"\bA?GPL", re.I)
@@ -178,7 +179,7 @@ which is under the GPL-3.0. The build stops if one of them, or any other GPL or 
 
 | Font | Licence | File |
 |---|---|---|
-| Montserrat ExtraBold | SIL Open Font License 1.1 | `app/static/fonts/LICENSE_MONTSERRAT.txt` |
+| Montserrat ExtraBold, Medium Italic | SIL Open Font License 1.1 | `app/static/fonts/LICENSE_MONTSERRAT.txt` |
 | Lora SemiBold | SIL Open Font License 1.1 | `app/static/fonts/LICENSE_FONT` |
 
 ## Python packages

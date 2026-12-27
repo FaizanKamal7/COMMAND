@@ -24,7 +24,8 @@ from PIL import Image, ImageDraw, ImageFont
 FORMAT = 1
 FPS = 30
 FONTS = Path(__file__).parent / "static" / "fonts"
-FONT_FILES = {"Montserrat ExtraBold": "Montserrat-ExtraBold.ttf", "Lora SemiBold": "Lora-SemiBold.ttf"}
+FONT_FILES = {"Montserrat ExtraBold": "Montserrat-ExtraBold.ttf", "Montserrat Medium Italic": "Montserrat-MediumItalic.ttf",
+              "Lora SemiBold": "Lora-SemiBold.ttf"}
 KINDS = {"video": ("still", "clip", "color"), "overlay": ("color",), "text": ("text",), "audio": ("audio",)}
 TRANSITIONS = ("dissolve", "fade", "slide")
 ANIMATIONS = ("none", "pop", "fade", "slide", "typewriter", "stacked-hook")
@@ -134,9 +135,12 @@ HOOK_SIZES = {"big": 1.6, "italic": 1.25, "small": 0.7, "medium": 1.0}
 
 
 def stacked_hook(words: list[dict], end: int, *, font: str = "Montserrat ExtraBold", size: float = 64, x: float = 90, y: float = 1010,
-                 row_chars: int = 14, color: str = "#FFFFFF", animation: dict | None = None) -> list[dict]:
+                 row_chars: int = 14, color: str = "#FFFFFF", animation: dict | None = None, fonts: dict[str, str] | None = None,
+                 width: float | None = None, height: float | None = None, outline: float = 0) -> list[dict]:
     """Words that appear one by one and stay, stacked in rows of mixed sizes. words: [{text, weight, start}] (start in frames).
-    y is the middle of the block. Every word is its own text item."""
+    y is the middle of the block. Every word is its own text item. fonts: another font for a weight. width, height: the most
+    room there is; a block that needs more gets smaller letters."""
+    face = lambda w: (fonts or {}).get(w.get("weight", "small"), font)  # noqa: E731
     rows: list[list[dict]] = []
     for w in words:
         if rows and sum(len(q["text"]) + 1 for q in rows[-1]) + len(w["text"]) <= row_chars and w.get("weight") != "big":
@@ -144,13 +148,16 @@ def stacked_hook(words: list[dict], end: int, *, font: str = "Montserrat ExtraBo
         else:
             rows.append([w])
     em = lambda w: size * HOOK_SIZES.get(w.get("weight", "small"), 1)  # noqa: E731
+    if width or height:
+        long = max(sum(ImageFont.truetype(str(font_path(face(w))), 100).getlength(w["text"]) * em(w) / 100 + size * .28 for w in row) for row in rows)
+        size *= min(1, (width or long) / long, (height or 1e9) / sum(max(map(em, row)) * 1.12 for row in rows))
     heights = [max(map(em, row)) * 1.12 for row in rows]
     top, out = y - sum(heights) / 2, []
     for row, height in zip(rows, heights):
         left = x
         for w in row:
-            wide = ImageFont.truetype(str(font_path(font)), round(em(w))).getlength(w["text"])
-            look = style(font, em(w), color, italic=w.get("weight") == "italic",
+            wide = ImageFont.truetype(str(font_path(face(w))), round(em(w))).getlength(w["text"])
+            look = style(face(w), em(w), color, italic=w.get("weight") == "italic" and "Italic" not in face(w), outline=outline,
                          shadow={"x": 0, "y": 3, "blur": 6, "color": "#000000", "opacity": .6})
             out.append(text(f"hook-{len(out) + 1}", "hook", w["start"], end, w["text"], look, round(left + wide / 2, 1),
                             round(top + height / 2, 1), group="hook", layer=1,

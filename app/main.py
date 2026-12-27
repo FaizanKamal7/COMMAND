@@ -758,7 +758,8 @@ def slots(w) -> dict[str, dict]:
     out = {}
     for b in w.bots():
         for slot in b.get("model_slots", []):
-            out[slot] = {"label": "Video maker (single_take)" if slot == "single_take" else f"{b['name']}, {slot} mode", "audio": slot == "single_take",
+            names = [x["name"] for x in w.bots() if slot in x.get("model_slots", [])]  # story styles share the model of a cost mode
+            out[slot] = {"label": "Video maker (single_take)" if slot == "single_take" else f"{' and '.join(names)}, {slot} mode", "audio": slot == "single_take",
                          **flows.video_choice(w, slot)}
     return out
 

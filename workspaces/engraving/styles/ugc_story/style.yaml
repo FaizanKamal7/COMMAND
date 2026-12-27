@@ -10,7 +10,7 @@ bot:
   name: UGC story
   job: Plans every shot of a 25-35 s UGC story from a template, for wallets, tumblers and all other products.
   words: ugc template geldbörse becher tumbler wallet everyday maker
-# Phases 1-3 of 5 are built. Until picture and clip checks exist, the bot stops before it could pay for anything.
+# true: the bot stops before it could pay for anything. Set it to false only for a paid test you have decided on.
 dry_run_only: true
 total_seconds: [25, 35]
 
@@ -104,8 +104,23 @@ captions:
   safe_right: 0.15
   hook_size: 92
   hook_seconds: 2.5
+  # The hook builds up in rows (big, italic, small), then one word at a time.
+  kinetic_size: 78
+  kinetic_fonts: {italic: Montserrat Medium Italic}
+  word_size: 96
+  word_outline: 2
 
-end_card: {seconds: 2.3, shop: Stilvan, address: stilvan.de, dissolve_frames: 3}
+# A check that fails makes the picture or clip once more. Then you decide.
+checks: {new_tries: 1}
+clip: {default_in: 0.5}    # the first moment of an AI clip often looks stiff
+
+# Files named like this (box_lid.mp3, box_lid-2.wav) in data/files/<workspace>/sfx/. db: how loud. Without a file there is no sound.
+sound_effects:
+  box_lid: {db: -26}
+  paper: {db: -28}
+  laser_hum: {db: -36, loop: true}
+
+end_card: {seconds: 2.5, shop: Stilvan, address: stilvan.de, dissolve_frames: 3}
 
 voice:
   pad_seconds: 0.25
@@ -118,11 +133,11 @@ voice:
 
 audio: {lufs: -14, ambient_db: -20, ambience_db: -30, ambience_duck_db: -6}
 
-# Rough cost of one gift_story, US dollars, before retries, with real product shots in the catalog.
+# Rough cost of one gift_story in US dollars without its AI clips; the app adds them at the price of the chosen model.
 cost_modes:
-  full: {label: "Full: up to 2 AI clips", estimate: 1.35}
-  lean: {label: "Lean: 1 AI clip", estimate: 1.00}
-  stills_only: {label: "Stills only: no AI clip", estimate: 0.65}
+  full: {label: "Full: up to 2 AI clips", estimate: 0.72}
+  lean: {label: "Lean: 1 AI clip", estimate: 0.72}
+  stills_only: {label: "Stills only: no AI clip", estimate: 0.72}
 default_cost_mode: lean
 
 variants:

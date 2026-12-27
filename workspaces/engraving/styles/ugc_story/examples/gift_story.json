@@ -282,6 +282,7 @@
      "product_visible": "small",
      "image_prompt": "The receiver sits at the kitchen table and holds the strap still in his right hand at chest height. The open black box stands in front of him. He has just started to laugh.",
      "motion": "He laughs and looks up, his shoulders shaking slightly. Slow push-in.",
+     "sfx": "box_lid",
      "weight": 1.0
     }
    ]

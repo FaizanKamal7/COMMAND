@@ -16,7 +16,7 @@ STORY AND VOICEOVER (German, field "vo" of each beat)
 
 ENGRAVING: at most the number of lines and characters you are given. German or English. For funny and cheeky_mild it must be genuinely funny; cheeky is fine, sexual is not. If the footage list has a shot with an engraving text, use that shot in the engraving beat and use exactly its text as the engraving (it may repeat); never use it with another text.
 
-HOOK TEXT (field "hook_words"): the words on screen in the first seconds, German, together at most 70 characters. Weight: 2-3 key words "big", 1-2 "italic", the rest "small".
+HOOK TEXT (field "hook_words"): the words on screen in the first seconds, German, together at most 70 characters. Use the first words of the first beat's voiceover in the same order, so they appear as they are spoken. Weight: 2-3 key words "big", 1-2 "italic", the rest "small".
 
 THE BIBLE (field "bible") keeps the video consistent
 - world: season, colour grade, camera (for example "35 mm phone camera, natural light, slight grain, realistic skin").
@@ -49,6 +49,8 @@ PHYSICS
 
 END CARD: a short German slogan (max 50 characters). snow only for the occasion weihnachten.
 MUSIC (field "music_mood"): one of warm, romantic, funny, cosy, uplifting, christmas. christmas only for weihnachten.
+SOUND (field "sfx" of a shot): box_lid when a box is opened, paper for wrapping paper, laser_hum for the laser, otherwise none. At most 3 shots of a video have one.
+TALKING (field "talking"): true only for an ai_clip in the first beat in which the person speaks to the camera. The clip has no sound; the voiceover is laid over it.
 CAPTION (German): one question or thought, then 3 hashtags.
 VARIETY: never reuse an engraving, a hook or a story from the list "do_not_reuse".
 

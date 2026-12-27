@@ -44,7 +44,8 @@ def normalize(made: dict, spec: dict, variant: dict, mode: str) -> dict:
     for b in beats:
         sp, clips = beat_spec(spec, variant["template"], b.get("role")) or {}, 0
         b["caption_mode"] = sp.get("caption_mode", "single_word")
-        b["caption_y"] = sp.get("caption_y", 0.52)
+        hero = b["caption_mode"] != "kinetic_hook" and any(s.get("product_visible") == "hero" for s in b["shots"])
+        b["caption_y"] = sp.get("caption_y", 0.68 if hero else 0.52)  # words do not lie on a product in the middle
         for s in b["shots"]:
             if s.get("source") == "ai_clip":
                 clips += 1
@@ -55,6 +56,8 @@ def normalize(made: dict, spec: dict, variant: dict, mode: str) -> dict:
             if s.get("source") in REAL and not s.get("footage_id"):
                 open_shots[s.get("id")] = s
             count += 1
+    if isinstance(made.get("end_card"), dict):
+        made["end_card"]["snow"] = made["end_card"].get("snow") is True and variant["occasion"] == "weihnachten"
     listed = {m["for_shot"]: m for m in missing if isinstance(m, dict) and "for_shot" in m} if isinstance(missing, list) else {}
     made["missing_footage"] = [listed.get(sid) or {"what": s.get("image_prompt", "")[:300], "seconds": 4 if s["source"] == "real_clip" else 1,
                                                    "for_shot": sid} for sid, s in open_shots.items()]

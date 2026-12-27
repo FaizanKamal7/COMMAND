@@ -1,5 +1,5 @@
-"""ugc_story, phases 1-3: products, templates, the plan and its rules, the critic, your own footage, the bible, and a free test
-video per template."""
+"""ugc_story: products, templates, the plan and its rules, the critic, your own footage, the bible, the checks of pictures and
+clips, the hook, captions, end card and sounds, and a free test video per template. Google is always replaced."""
 import base64
 import copy
 import io
@@ -11,11 +11,11 @@ import httpx
 import pytest
 from PIL import Image
 
-from app import ai, config, editor, media, timeline
+from app import ai, config, editor, endcard, flows, freecut, media, prices, timeline, tts, vision
 from tests.test_app import E, H, client, decide, post, store  # noqa: F401
 from tests.test_story_gift import act, settle, waiting
 from tests.test_video import jpg  # noqa: F401
-from workspaces.engraving import catalog, compliance, critic, experiments, footage, realism
+from workspaces.engraving import catalog, compliance, critic, experiments, footage, qc, realism
 from workspaces.engraving.bots import STYLES
 from workspaces.engraving.styles.ugc_story import recipe, rules
 
@@ -349,16 +349,16 @@ def test_references_are_numbered_and_fit_the_limit(tmp_path):
 
 # ---- a run ----
 def to_video(c, rid):
-    """Approve the places and the shots."""
+    """Approve the places, the shots and the clips."""
     r = settle(c, rid)
-    for step in ("ok_places", "ok_shots"):
+    for step in ("ok_places", "ok_shots", "ok_clips"):
         assert waiting(r) == step, r["steps"]
         board = r["steps"][step]["output"]["board"]
         if any(not b["approved"] and "approve" in b["actions"] for b in board):
             decide(c, rid, code=409)
         for b in board:
             if "approve" in b["actions"]:
-                act(c, rid, b["id"], "approve", approved=True)
+                act(c, rid, b["id"], "approve", approved=True, what=b["kind"])
         decide(c, rid)
         r = settle(c, rid)
     return r
@@ -403,9 +403,16 @@ def test_own_clips_and_the_boards(client, monkeypatch, tmp_path, jpg):
     post(client, f"ws/{E}/catalog/footage/{laser['id']}/remove", {})  # the run keeps its own copy
     decide(client, rid)
     r = settle(client, rid)
+    assert waiting(r) == "ok_clips" and "skipped in dry run" in r["steps"]["ok_clips"]["output"]["board"][0]["badges"][0][1]
+    act(client, rid, "B6a", "regenerate", what="clip", motion="She puts the wallet into her bag, quickly.")
+    assert "an AI clip cannot show" in settle(client, rid)["ctx"]["problems"]["B6a"]
+    act(client, rid, "B6a", "approve", approved=True, what="clip")
+    decide(client, rid)
+    r = settle(client, rid)
     assert waiting(r) == "ok_video", r["steps"]
+    assert "No sound file for: laser_hum" in " ".join(r["steps"]["ok_video"]["output"]["warnings"])
     clips = [i for i in timeline.load(store().files / "videos" / str(rid))["items"] if i["kind"] == "clip"]
-    assert len(clips) == 2 and clips[0]["in"] == 45 and store().video_spent() == 0
+    assert [i["id"] for i in clips][-1] == "end" and len(clips) == 4 and clips[0]["in"] == 45 and store().video_spent() == 0
 
 
 def test_a_paid_maker_video_waits_for_real_laser_footage(client, monkeypatch, tmp_path):
@@ -419,19 +426,46 @@ def test_a_paid_maker_video_waits_for_real_laser_footage(client, monkeypatch, tm
     decide(client, r["id"], product_id="stilvan_cognac_20", angle="maker", engraving_tone="warm", occasion="none", code=409)
 
 
-def test_what_the_picture_model_gets(client, monkeypatch, jpg):
-    """The paid path of phase 3 with Google replaced: one empty picture per place, then every shot with its references in order."""
-    calls, buf = [], io.BytesIO()
+def paid_world(client, monkeypatch, jpg, answers):
+    """Everything that costs money is replaced by a stand-in that remembers what it was asked. answers(shot, prompt, number of the
+    question) -> what the vision model finds wrong."""
+    buf, seen, now = io.BytesIO(), {"pictures": [], "checks": [], "clips": [], "lines": []}, {}
     Image.new("RGB", (64, 112), "brown").save(buf, "JPEG")
 
     async def image(prompt, photos):
-        calls.append((prompt, len(photos)))
+        seen["pictures"].append((prompt, len(photos)))
         return buf.getvalue()
+
+    async def video(picture, prompt, seconds, resolution, model, *, audio=False, job=None, note=None):
+        seen["clips"].append((prompt, seconds, audio))
+        editor._run(["-f", "lavfi", "-i", f"testsrc=s=360x640:d={seconds}:r=24", "-c:v", "libx264", "-preset", "ultrafast", str(store().files / "stand-in.mp4")])
+        return (store().files / "stand-in.mp4").read_bytes(), 0.25
+
+    async def speak(text, out, style, rate=15.0):
+        seen["lines"].append(text)
+        tts.stub(text, out, rate)
+        return config.CALL_PRICES["tts"]
+
+    async def look(prompt, images):
+        seen["checks"].append((now["sid"], prompt, len(images)))
+        n = sum(sid == now["sid"] for sid, *_ in seen["checks"])
+        return answers(now["sid"], prompt, n), 0.001, 100, 10
+    ask = qc._ask
+
+    async def named(t, sid, prompt, images):
+        now["sid"] = sid
+        return await ask(t, sid, prompt, images)
     monkeypatch.setattr(media, "create_image", image)
+    monkeypatch.setattr(media, "create_video", video)
+    monkeypatch.setattr(tts, "speak", speak)
+    monkeypatch.setattr(vision, "ask", look)
+    monkeypatch.setattr(qc, "_ask", named)
+    monkeypatch.setattr(httpx, "AsyncClient", None)  # nobody is called
     monkeypatch.setattr(config, "GEMINI_API_KEY", "g")
     monkeypatch.setattr(config, "text_model", lambda: "")
     monkeypatch.setattr(config, "VIDEO_MONTHLY_BUDGET_USD", 20.0)
     monkeypatch.setitem(SPEC, "dry_run_only", False)
+    monkeypatch.setitem(SPEC["templates"]["maker_process"], "needs_footage", False)
     for kind in ("outer", "buckle"):
         client.post(f"/api/ws/{E}/catalog/products/stilvan_cognac_20/photos?kind={kind}", content=jpg, headers=H)
     cast = {**copy.deepcopy(catalog.DEMO_CASTS[0]), "status": "approved"}
@@ -439,26 +473,135 @@ def test_what_the_picture_model_gets(client, monkeypatch, jpg):
         person.update(front=f"{person['key']}-front.jpg", half="", front_ok=True, half_ok=True)
         (store().files / person["front"]).write_bytes(buf.getvalue())
     store().save_cast(cast)
-    monkeypatch.setitem(SPEC["templates"]["maker_process"], "needs_footage", False)
     rid = post(client, f"ws/{E}/bots/ugc_story/run", {"inputs": {"template": "gift_story", "cost_mode": "lean"}})["id"]
-    settle(client, rid)
+    r = settle(client, rid)
+    assert "A paid video costs about $" in r["steps"]["ok_variant"]["output"]["context"], r["steps"]
     decide(client, rid, angle="partner_funny", engraving_tone="funny", occasion="none", product_id="stilvan_cognac_20")
     r = settle(client, rid)
-    assert waiting(r) == "ok_plan" and calls == [], r["steps"]
+    assert waiting(r) == "ok_plan" and seen["pictures"] == [], r["steps"]
     decide(client, rid)
-    r = settle(client, rid)
-    assert waiting(r) == "ok_places" and len(calls) == 4 and all(n == 0 and realism.EMPTY_ROOM in text for text, n in calls)
+    return rid, seen, settle(client, rid)
+
+
+def good(prompt, **wrong):
+    """The answer of a vision model that finds nothing, except for what is named."""
+    if prompt.startswith("Read the text"):
+        return {"text": "Festgeschnallt fürs Leben / Kein Umtausch", "readable": True}
+    return {**{k: True for k in [*qc.QUESTIONS, *qc.CLIP] if f'"{k}"' in prompt}, "problems": "", **wrong}
+
+
+def test_the_paid_path_checks_everything_and_tries_once_more(client, monkeypatch, jpg):
+    def answers(sid, prompt, n):
+        if sid == "sofa_evening" or sid == "desk_day" and n == 1:
+            return good(prompt)
+        if sid == "kitchen_morning" and n == 1:
+            return good(prompt, empty=False, problems='A man holds a sign "BOSS".')
+        if sid == "B2a":
+            return good(prompt, hands_ok=False, problems="Six fingers on the left hand.")
+        if sid == "B5a" and prompt.startswith("Read the text"):
+            return {"text": "Festgeschnalt fürs Lebn", "readable": True}
+        if sid == "B7a" and prompt.startswith("The first 3 images"):
+            return good(prompt, nothing_appears=n > 2, problems="" if n > 2 else "The box vanishes.")
+        return good(prompt)
+    build = editor.build
+    monkeypatch.setattr(editor, "build", lambda *a, **k: build(*a, **{**k, "preview": True}))
+    rid, seen, r = paid_world(client, monkeypatch, jpg, answers)
+    assert waiting(r) == "ok_places" and len(seen["pictures"]) == 5  # four places, one of them twice
+    assert all(n == 0 and realism.EMPTY_ROOM in text for text, n in seen["pictures"])
+    again = [text for text, _ in seen["pictures"] if "The last try had this mistake" in text]
+    assert len(again) == 1 and "the place is not empty" in again[0] and "BOSS" not in again[0]  # only our own words get into a prompt
     for b in r["steps"]["ok_places"]["output"]["board"]:
+        assert ["ok", "Picture check passed"] in b["badges"]
         act(client, rid, b["id"], "approve", approved=True)
     decide(client, rid)
     r = settle(client, rid)
-    assert waiting(r) == "ok_shots" and len(calls) == 4 + 9
-    made = r["ctx"]["shots"]
-    assert made["B4a"]["real"].startswith("photo:")
+
+    assert waiting(r) == "ok_voice" and len(seen["lines"]) == 8, r["steps"]
+    act(client, rid, "B4", "line", text="Jetzt nur 19 €.")
+    assert "price" in settle(client, rid)["ctx"]["problems"]["B4"].lower()
+    r = act(client, rid, "B4", "line", text="Echtes Leder, und innen Platz für ein kleines Geheimnis.")
+    assert seen["lines"][8:] == ["Echtes Leder, und innen Platz für ein kleines Geheimnis."] and r["ctx"]["plan"]["beats"][3]["vo"] == seen["lines"][8]
+    decide(client, rid)
+    r = settle(client, rid)
+
+    made, board = r["ctx"]["shots"], {b["id"]: b for b in r["steps"]["ok_shots"]["output"]["board"]}
+    assert waiting(r) == "ok_shots" and made["B4a"]["real"].startswith("photo:")
     assert made["B2b"]["refs"] == ["the face and hair of the receiver", "the place", "the shot before this one in the same place"]
     assert made["B7a"]["refs"] == ["the product", "the product", "the face and hair of the receiver", "the place", "the shot before this one in the same place"]
-    assert all(n == len(made[s]["refs"]) for s, (_, n) in zip([k for k, x in made.items() if "refs" in x], calls[4:]))
-    assert abs(store().run_cost(rid) - 13 * config.CALL_PRICES["image"]) < 1e-9
+    assert len(seen["pictures"]) == 5 + 9 + 2 and made["B2a"]["tries"] == made["B5a"]["tries"] == 2 and made["B3a"]["tries"] == 1
+    assert "Six fingers" in made["B2a"]["flag"] and board["B2a"]["badges"][-1][0] == "bad" and not made["B2a"]["approved"]
+    assert "the app wrote it on your product photo" in board["B5a"]["badges"][0][1] and made["B5a"]["flag"] == ""
+    with Image.open(store().files / made["B5a"]["file"]) as im:
+        assert im.size == endcard.SIZE
+    questions = {sid: prompt for sid, prompt, _ in seen["checks"] if not prompt.startswith("Read")}
+    assert '"same_face"' in questions["B2b"] and '"same_scene"' in questions["B2b"] and '"product_match"' not in questions["B2b"]
+    assert '"product_match"' in questions["B8a"] and "watch strap" in questions["B8a"] and '"no_text"' not in questions["B5a"]
+    decide(client, rid, code=409)
+    for b in board.values():
+        if "approve" in b["actions"]:
+            act(client, rid, b["id"], "approve", approved=True)
+    assert seen["clips"] == []  # no clip is paid before every picture is approved
+    decide(client, rid)
+    r = settle(client, rid)
+
+    assert waiting(r) == "ok_clips" and len(seen["clips"]) == 2, r["steps"]
+    assert "something appears or disappears" in seen["clips"][1][0] and "vanishes" not in seen["clips"][1][0] and seen["clips"][0][2] is False
+    b7 = r["steps"]["ok_clips"]["output"]["board"][0]
+    assert b7["badges"] == [["ok", "Clip check passed (3 frames)"]] and b7["made"]["cost"] == 0.25 and b7["clip_in"] == 0.5
+    frames = [(n, prompt) for sid, prompt, n in seen["checks"] if prompt.startswith("The first 3 images")]
+    assert [n for n, _ in frames] == [5, 5] and "start, middle, end" in frames[0][1]  # 3 frames and 2 product photos
+    decide(client, rid, code=409)
+    act(client, rid, "B7a", "approve", approved=True, what="clip")
+    decide(client, rid)
+    r = settle(client, rid)
+    assert waiting(r) == "ok_video", r["steps"]
+    price = config.CALL_PRICES
+    assert abs(store().run_cost(rid) - (16 * price["image"] + 9 * price["tts"] + 2 * 0.25 + 0.001 * len(seen["checks"]))) < 1e-6
+    decide(client, rid)
+    r = settle(client, rid)
+    assert r["status"] == "done" and store().outbox()[0]["file"] == r["ctx"]["video"]
+
+
+def test_no_money_for_a_second_clip_shows_the_first_one(client, monkeypatch, jpg):
+    rid, seen, r = paid_world(client, monkeypatch, jpg, lambda sid, prompt, n: good(prompt, **({"face_same": False} if "The first 3" in prompt else {})))
+    for step in ("ok_places", "ok_voice", "ok_shots"):
+        assert waiting(r) == step, r["steps"]
+        for b in r["steps"][step]["output"]["board"]:
+            if "approve" in b["actions"]:
+                act(client, rid, b["id"], "approve", approved=True)
+        if step == "ok_shots":  # room for one clip, not for two
+            cost = recipe.offer(r["ctx"], flows.Tools(flows.bots.ALL[E], flows.bots.ALL[E].bot("ugc_story"), rid), "B7a")["cost"]
+            post(client, f"ws/{E}/video-settings", {"budget": round(store().video_spent() + cost + 0.02, 3), "cost_mode": "lean"})
+            monkeypatch.setattr(media, "create_video", paid_more(media.create_video, cost))
+        decide(client, rid)
+        r = settle(client, rid)
+    assert waiting(r) == "ok_clips" and len(seen["clips"]) == 1, r["steps"]
+    assert "A face changes" in r["ctx"]["shots"]["B7a"]["clip_flag"] and "Tried 1 time" in r["ctx"]["shots"]["B7a"]["clip_flag"]
+
+
+def paid_more(video, cost):
+    async def make(*a, **k):
+        return (await video(*a, **k))[0], cost
+    return make
+
+
+def test_too_little_money_for_clips_can_go_on_with_pictures(client, monkeypatch, jpg):
+    rid, seen, r = paid_world(client, monkeypatch, jpg, lambda sid, prompt, n: good(prompt))
+    for step in ("ok_places", "ok_voice", "ok_shots"):
+        for b in r["steps"][step]["output"]["board"]:
+            if "approve" in b["actions"]:
+                act(client, rid, b["id"], "approve", approved=True)
+        if step == "ok_shots":
+            post(client, f"ws/{E}/video-settings", {"budget": round(store().video_spent() + 0.02, 3), "cost_mode": "lean"})
+        decide(client, rid)
+        r = settle(client, rid)
+    assert r["status"] == "blocked" and "stills_only" in r["steps"]["clips"]["output"]["Stopped"] and seen["clips"] == []
+    monkeypatch.setattr(editor, "build", lambda segs, *a, **k: (_ for _ in ()).throw(ValueError(" ".join(s.kind for s in segs))))
+    post(client, f"ws/{E}/runs/{rid}/retry", {"set": {"cost_mode": "stills_only"}})
+    r = settle(client, rid)
+    assert r["steps"]["ok_clips"]["status"] == "skipped" and "clip" not in r["steps"]["assemble"]["output"]["Error"]
+
+
 @pytest.mark.parametrize("name, product", [("gift_story", "stilvan_cognac_20"), ("everyday_carry", "stilvan_tumbler_black"),
                                            ("maker_process", "stilvan_cognac_20")])
 def test_dry_run_makes_a_video_for_every_template(client, monkeypatch, jpg, name, product):
@@ -511,7 +654,7 @@ def test_the_bot_stops_before_it_could_pay(client, monkeypatch):
     monkeypatch.setattr(httpx, "AsyncClient", None)
     rid = post(client, f"ws/{E}/bots/ugc_story/run", {"inputs": {"template": "gift_story", "cost_mode": "lean"}})["id"]
     r = settle(client, rid)
-    assert "still being built" in r["steps"]["brief"]["output"]["Stopped"] and store().run_cost(rid) == 0
+    assert "only free test videos" in r["steps"]["brief"]["output"]["Stopped"] and store().run_cost(rid) == 0
 
 
 def test_ai_plan_is_asked_again_with_what_is_wrong(client, monkeypatch):
@@ -553,3 +696,103 @@ def test_the_clip_start_field_does_not_block_the_approve_button():
     """A clip used twice starts at e.g. 3.08. That is not a step of 0.1, and inside the form the browser would refuse Approve without a word."""
     page = (Path(__file__).parent.parent / "app/static/index.html").read_text(encoding="utf-8")
     assert "const inp=el('input',{type:'number',form:''," in page
+
+
+# ---- checks, prompts of clips, prices ----
+def test_a_check_that_was_not_answered_is_not_a_pass():
+    bad, again = {k: q[1] for k, q in qc.QUESTIONS.items()}, {k for k, q in qc.QUESTIONS.items() if q[2]}
+    some = {k: bad[k] for k in ("hands_ok", "same_scene")}
+    assert qc._verdict({"hands_ok": True, "same_scene": True}, some, again, "fine")["badges"] == [["ok", "fine"]]
+    out = qc._verdict({"hands_ok": True}, some, again, "fine")
+    assert out["badges"] == [["warn", "Not checked: same scene"]] and not out["retry"]
+    out = qc._verdict({"hands_ok": "false", "same_scene": False, "problems": "He wears a coat."}, some, again, "fine")
+    assert not out["retry"] and out["badges"][0] == ["warn", "Clothes or light changed since the shot before: He wears a coat."]  # shown, but no new try
+    assert qc._verdict({"hands_ok": False, "same_scene": True}, some, again, "fine")["retry"]
+
+
+def test_a_talking_person_and_the_hook_picture():
+    s = shot(example(), "B1a")
+    text = realism.story_motion(s, ["Slower."])
+    assert realism.TALKS in text and "No sound." in text and "strap" not in text and text.endswith("Also: Slower.")
+    assert realism.TALKS not in realism.story_motion(shot(example(), "B7a"))
+    assert realism.CALM in prompt_of(example(), "B1a", hook=True) and "middle of a sentence" in prompt_of(example(), "B1a")
+    assert realism.CALM not in prompt_of(example("maker_process"), "B1a", hook=True)  # nobody is in that picture
+
+
+def test_estimates(client):
+    t = flows.Tools(flows.bots.ALL[E], flows.bots.ALL[E].bot("ugc_story"), 0)
+    for name in TEMPLATES:
+        still, lean, full = (recipe.estimate(t, m, name) for m in ("stills_only", "lean", "full"))
+        assert 0.2 < still < lean <= full, name
+    assert abs(recipe.estimate(t, "stills_only") - SPEC["cost_modes"]["stills_only"]["estimate"]) < 0.1  # the number in style.yaml is still right
+    label = client.get(f"/api/ws/{E}/models").json()["slots"]["lean"]["label"]
+    assert "UGC story" in label and "lean" in label
+
+
+# ---- hook, captions, end card, sounds ----
+HOOK = [{"text": "Du suchst ein", "weight": "small"}, {"text": "Geschenk", "weight": "big"}, {"text": "für ihn", "weight": "italic"}]
+
+
+def test_the_hook_follows_the_voice_or_builds_up_fast():
+    timed = editor.word_times("Du suchst ein Geschenk für ihn? Ich auch.", 1.0, 4.0)
+    words, covered = editor.hook_times(HOOK, timed)
+    assert covered == 6 and [w["start"] for w in words] == [t for t, *_ in timed[:6]]
+    words, covered = editor.hook_times([{"text": "Ganz anderer Text", "weight": "big"}], timed)
+    assert covered == 0 and words[0]["start"] == 1.0 and words[-1]["start"] < 2.2
+    late = editor.word_times("So sieht eine Geldbörse aus, die es genau einmal gibt.", 0.1, 4.0)
+    assert editor.hook_times([{"text": "genau einmal", "weight": "big"}], late)[1] == 0  # said too late to wait for it
+
+
+def test_captions_one_word_at_a_time():
+    style = {**SPEC["captions"], "label": "Szene nachgestellt"}
+    voices = [(0.1, 4.0, "Du suchst ein Geschenk für ihn? Ich auch.", .52, "kinetic_hook"),
+              (5.0, 3.0, "Donaudampfschifffahrtsgesellschaft – mit Gravur, klar.", .68, "single_word"), (9.0, 1.0, "Nichts davon.", .5, "none")]
+    items = editor.caption_items(voices, "Du suchst ein Geschenk für ihn", style, (1080, 1920), 400, HOOK)
+    hook, words = [i for i in items if i["track"] == "hook"], [i for i in items if i["track"] == "captions"]
+    assert [i["text"] for i in hook] == ["Du", "suchst", "ein", "Geschenk", "für", "ihn"] and len({i["start"] + i["frames"] for i in hook}) == 1
+    assert hook[3]["style"]["size"] > hook[4]["style"]["size"] > hook[0]["style"]["size"] and hook[4]["style"]["font"] == "Montserrat Medium Italic"
+    assert [i["text"] for i in words] == ["Ich", "auch", "Donaudampfschifffahrtsgesellschaft", "mit", "Gravur", "klar"]
+    assert all(a["start"] + a["frames"] <= b["start"] for a, b in zip(words, words[1:])) and words[0]["start"] >= hook[0]["start"] + hook[0]["frames"]
+    assert words[2]["style"]["size"] < words[3]["style"]["size"] and words[2]["y"] == int(.68 * 1920)  # a long word gets smaller
+    many = [{"text": "Geschenkverpackungsidee", "weight": "big"}] * 5
+    block = timeline.stacked_hook([{**w, "start": 0} for w in many], 30, size=78, width=830, height=650)
+    assert max(i["y"] for i in block) - min(i["y"] for i in block) < 650 and all(i["x"] < 90 + 830 for i in block)
+    old = editor.caption_items([(0.1, 2.0, "Eins zwei drei.")], "Hook", style, (1080, 1920), 100)  # story_gift: as before
+    assert [i["id"] for i in old][:3] == ["label", "hook", "cap-1-1-1"] and old[2]["spans"]
+
+
+def test_end_card_types_and_opens_in_the_editor(tmp_path, jpg):
+    (tmp_path / "p.jpg").write_bytes(jpg)
+    card = {"seconds": 2.5, "dissolve_frames": 3, "shop": "Stilvan", "line": "Dein Text. Dein Armband.", "question": "stilvan.de", "small": "Klein", "snow": True}
+    endcard.background(tmp_path / "p.jpg", card, 2.5, tmp_path / "end.mp4")
+    assert abs(media.probe(tmp_path / "end.mp4")[0] - 2.5) < .05
+    tts.stub("Du suchst ein Geschenk für ihn? Ich auch.", tmp_path / "v.wav")
+    tts.stub("Klick", tmp_path / "box_lid.wav")
+    tl = editor.compose([editor.Segment("still", tmp_path / "p.jpg", 4)], [editor.Voice(.1, tmp_path / "v.wav", "Du suchst ein Geschenk für ihn? Ich auch.", .52,
+                        "kinetic_hook")], tmp_path, hook="x", captions={**SPEC["captions"], "label": "L"}, card={**card, "clip": "end.mp4"}, audio=SPEC["audio"],
+                        hook_words=HOOK, effects=[{"file": tmp_path / "box_lid.wav", "start": 1.0, "seconds": .5, "db": -26}])
+    items = {i["id"]: i for i in tl["items"]}
+    assert timeline.problems(tl) == [] and items["end"]["kind"] == "clip" and items["sfx-1"]["track"] == "sfx" and items["sfx-1"]["start"] == 30
+    total = tl["canvas"]["frames"]
+    for key in ("end-shop", "end-question"):  # everything is typed well before the end
+        i = items[key]
+        assert i["animation"]["preset"] == "typewriter" and i["start"] + 2 * len(i["text"]) < total - 15 and i["start"] + i["frames"] == total
+    assert max(i["y"] for i in items.values() if i["track"] == "end") < .8 * 1920  # above TikTok's own texts
+    project, files = freecut.write(tl, tmp_path, tmp_path / "videos" / "1", "engraving-1", "Test")
+    back, notes = freecut.read(project, files, tl, project, tmp_path)
+    assert notes == [] and {i["id"] for i in back["items"]} == set(items) and timeline.problems(back) == []
+
+
+def test_sound_effects_from_your_folder(tmp_path):
+    for name in ("box_lid.mp3", "box_lid-2.wav", "box_lidless.mp3", "laser_hum.wav", "paper.txt"):
+        (tmp_path / name).write_bytes(b"x")
+    p = example("maker_process")
+    shot(p, "B1a")["sfx"], shot(p, "B4a")["sfx"] = "box_lid", "paper"
+    starts, at = {}, 0
+    for _, s in rules.shots(p):
+        starts[s["id"]], at = (at, 2.0), at + 2.0
+    tool = type("T", (), {"run_id": 1, "data_dir": lambda self, name: tmp_path})()
+    ctx = {"plan": p}
+    out = recipe.effects(ctx, tool, starts)
+    assert [(e["name"], e["file"].name, e["start"], e["seconds"]) for e in out] == [("box_lid", "box_lid.mp3", 0, 2.0), ("laser_hum", "laser_hum.wav", 4.0, 4.0)]
+    assert ctx["no_sound"] == ["paper"]

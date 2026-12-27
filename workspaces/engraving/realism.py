@@ -137,6 +137,20 @@ def location_prompt(plan: dict, location: str) -> str:
     return f"{x['prompt'].strip().rstrip('.')}. Light: {x['light']}. Time of day: {x['time']}. {_world(plan)} {EMPTY_ROOM} {NO_TEXT} {PHOTO}"
 
 
+STORY_MOTION = ("One continuous, slow, natural movement and one simple camera move (slow push-in, small handheld drift or gentle pan). No cuts, "
+                "no zoom bursts. Objects keep their exact shape, size, colour and position; nothing appears, disappears or changes into "
+                "something else. Faces, hair, clothes and hands stay the same as in the first frame. No readable text. No sound.")
+TALKS = ("The person talks to the camera the whole time with small, natural mouth movements, relaxed, with short pauses and a blink, like a "
+         "phone message to a friend. No exaggerated lips, no gestures in front of the face.")
+CALM = ("Framing: the face is in the upper third of the picture and fully visible. The left and middle part below the face is calm, because "
+        "words are laid over it later.")
+
+
+def story_motion(shot: dict, lessons: list[str] | None = None) -> str:
+    """The motion prompt of an AI clip. A person who talks is heard only through the voiceover, so the clip has no sound."""
+    return " ".join([(shot.get("motion") or "").strip(), *([TALKS] if shot.get("talking") else []), STORY_MOTION, *(["Also: " + " ".join(lessons)] if lessons else [])])
+
+
 def story_references(shot: dict, cast: dict | None, product: dict, catalog_dir: Path, limit: int, room: Path | None = None,
                      before: Path | None = None) -> list[tuple[str, Path]]:
     """(what it is, file) for one shot, most important first when there is not enough room: two product photos, the faces, the
@@ -153,9 +167,9 @@ def story_references(shot: dict, cast: dict | None, product: dict, catalog_dir: 
 
 
 def story_prompt(shot: dict, plan: dict, cast: dict | None, product: dict, refs: list[tuple[str, Path]], *, engraving: bool = False,
-                 lessons: list[str] | None = None) -> str:
+                 hook: bool = False, fix: str = "", lessons: list[str] | None = None) -> str:
     """The picture prompt of one shot: what the plan wrote, then the people and clothes, place, objects, product and rules.
-    engraving: this shot shows the readable engraving."""
+    engraving: this shot shows the readable engraving. hook: words are laid over it. fix: what was wrong with the last try."""
     x, thing = place(plan, shot["location"]), catalog.CATEGORIES[product["category"]]["english"]
     parts = [shot["image_prompt"].strip()]
     if refs:
@@ -200,7 +214,13 @@ def story_prompt(shot: dict, plan: dict, cast: dict | None, product: dict, refs:
         if shot["product_visible"] != "none":
             parts.append("The engraved side is turned away from the camera.")
         parts.append(NO_TEXT)
+    if hook and shot["people"]:
+        parts.append(CALM)
+    if shot.get("talking"):
+        parts.append("The mouth is slightly open, as if in the middle of a sentence.")
     parts += [_world(plan), PHOTO, ADULTS]
+    if fix:
+        parts.append(f"The last try had this mistake, avoid it: {fix}")
     if lessons:
         parts.append("Also follow: " + " ".join(lessons))
     return " ".join(parts)

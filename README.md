@@ -67,7 +67,7 @@ Every kind of video is a **style**: one folder in `workspaces/engraving/styles/`
 |---|---|
 | `single_take` | The Video maker above: a front picture (2 s), an engraving picture that becomes a clip as long as the spoken line, three lines of text. Pictures are checked and remade up to twice. |
 | `story_gift` | **Story video**: a 22-30 s gift story in 7 scenes (hook, problem, discovery, product, engraving, reaction, payoff) with German voiceover, word-by-word captions and an end card. |
-| `ugc_story` | **UGC story**: a 25-35 s story for any product, from a template: gift story, everyday carry or maker process. Being built: free test videos only. |
+| `ugc_story` | **UGC story**: a 25-35 s story for any product, from a template: gift story, everyday carry or maker process. Free test videos; paid runs are locked until you allow them. |
 | `strap_swap_asmr`, `pov_text_only`, `unboxing` | Ideas for later. Only a description, no bot yet. |
 
 ### Make a story video
@@ -97,22 +97,38 @@ voice; no superlatives about the product; no customers, reviews or ratings; Appl
 "für fast jede Uhr" only for straps marked that way; only the engraving scene shows text; the label "Szene
 nachgestellt" is always on screen; the end card always says "Nur das Armband – Uhr nicht enthalten".
 
-### Make a UGC story (free test, phases 1-3 of 5)
+### Make a UGC story (free test videos; paid runs are locked)
 
 1. **Catalog** page: add products of any category (strap, wallet, key fob, pet collar, tumbler, other). Everything except
    straps also needs its size, where the engraving goes, how it looks and how the product is held.
 2. **Catalog > Real footage**: add your own videos and photos (laser, hands, box, finished engraving). Film upright. They are
    used before AI pictures. With a finished engraving, write its exact text: the script then uses the same words.
-3. Start the app with `DRY_RUN=1`, then **Bots > UGC story**. With paid AI switched on, the bot stops at the first step.
-4. You approve the experiment, the plan, one picture per place, every shot, and the test video. The video has a test voice,
-   your real shots and placeholders. It is on the Videos page, not in the outbox.
+3. Start the app with `DRY_RUN=1`, then **Bots > UGC story**. With paid AI switched on, the bot stops at the first step, as long
+   as `dry_run_only: true` is in the style's `style.yaml`.
+4. You approve the experiment, the plan, one picture per place, every shot, every AI clip, and the video. In a dry run the voice,
+   the AI pictures and the AI clips are placeholders, and the video stays on the Videos page. In a paid run you also approve every
+   spoken line, and the finished video goes to the outbox.
 
 The **critic** rewrites shots that AI gets wrong (buckling, pouring, handing over, floating objects) and shows what it changed.
 The plan is refused if clothes change within one place, an object skips a step, or a text breaks the rules for prices, reviews
 and brands. The **bible** of a plan (people and clothes, places, objects, light, camera) is added to every picture prompt by the
 app. A paid maker video waits until there is a real clip of the laser for the product.
 
+**Checks** (paid runs only): a vision model looks at every AI picture (hands, product, size, face, clothes, unwanted text, the
+engraving letter by letter) and at three frames of every AI clip (does something change, warp, appear or disappear). If something
+is wrong, it is made again once. After that you see it with the reason. If the AI spells the engraving wrong twice, the app writes
+the text on your real product photo instead. In a paid run a real shot that is still missing becomes an AI picture with a warning,
+except the laser.
+
+**The edit:** the hook builds up in rows of big, italic and small words, then one word at a time. The end card shows your real
+product photo while the shop name and the address are typed; at Christmas it snows. Everything stays editable in the browser editor.
+A person who talks to the camera has a clip without sound, and the voiceover lies over it, so the lips do not match exactly.
+
+**Sound effects:** put your own files into `data/files/engraving/sfx/`, named `box_lid`, `paper` or `laser_hum` (MP3, WAV, M4A,
+OGG, FLAC; several with `box_lid-2` and so on). Room sound from `sfx/ambience/` is used too. Without a file there is no sound.
+
 The templates are data in `workspaces/engraving/styles/ugc_story/style.yaml`. Your footage is in `data/files/engraving/footage/`.
+The video model of each cost mode is shared with Story video (Settings page).
 
 ### Choose the video model
 
@@ -213,7 +229,7 @@ Costs on screen are estimates from the prices in `app/config.py`. A bot can go s
 | `workspaces/engraving/realism.py`, `qc.py`, `compliance.py`, `experiments.py` | Prompt rules, picture checks, text rules, experiment picker |
 | `workspaces/engraving/critic.py`, `footage.py` | What AI shots may not show and how it is fixed; your own videos and photos |
 | `app/styles.py` | Loads the style folders |
-| `app/editor.py`, `app/tts.py`, `app/vision.py`, `app/dryrun.py` | Story editing, voice, picture checks, free placeholders |
+| `app/editor.py`, `app/endcard.py`, `app/tts.py`, `app/vision.py`, `app/dryrun.py` | Story editing, animated end card, voice, picture checks, free placeholders |
 | `app/vault.py`, `app/keys.py` | Keys from the environment or Secret Manager; keys saved on the Settings page |
 | `app/prices.py`, `app/providers.py`, `app/compare.py` | Video models and prices, OpenRouter and fal.ai, the comparison page |
 | `app/music.py`, `app/music_providers.py`, `app/music_api.py` | Music library, where tracks come from, the Music page |
