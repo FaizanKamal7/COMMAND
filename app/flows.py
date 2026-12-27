@@ -308,6 +308,14 @@ async def execute(ws, run_id: int) -> None:
     save("done")
 
 
+def why(run: dict) -> str:
+    """The reason a run stopped or failed, for the list of runs. Empty for every other run."""
+    if run["status"] not in ("blocked", "failed"):
+        return ""
+    out = next((s.get("output") or {} for s in run["steps"].values() if s.get("status") == run["status"]), {})
+    return str(out.get("Stopped") or out.get("Error") or "")
+
+
 def decide(ws, run_id: int, approve: bool, edits: dict[str, str], redo: bool = False) -> None:
     run = ws.store.run(run_id)
     if not run:

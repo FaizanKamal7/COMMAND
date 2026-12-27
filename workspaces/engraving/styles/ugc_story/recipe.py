@@ -55,8 +55,8 @@ def estimate(t, mode: str, template: str = "gift_story") -> float:
 # ---- 1 brief and 2 pick ----
 async def brief(ctx, t):
     if spec().get("dry_run_only") and paid():
-        raise Blocked("The UGC story makes only free test videos until a paid test is allowed (dry_run_only in its style.yaml). Set DRY_RUN=1 to try it. "
-                      "Nothing was paid.")
+        raise Blocked("This bot is still locked for paid videos, so it stopped before the first step. Nothing was paid. "
+                      "To unlock it, set dry_run_only to false in styles/ugc_story/style.yaml and deploy.")
     products, people, warn = usable(t), gift.casts(t), []
     if not products:
         raise Blocked("Add a product with at least 2 real photos to the catalog first (Catalog page).")

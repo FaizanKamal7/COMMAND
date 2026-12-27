@@ -257,7 +257,7 @@ def state(ws: str):
     w = space(ws)
     return {"bots": [public(w, b) for b in w.bots()], "products": w.store.products(),
             "profile": w.store.profile(), "photos": [p.name for p in w.store.photos()],
-            "runs": [{k: r[k] for k in ("id", "bot", "title", "status", "parent", "created")} for r in w.store.runs()],
+            "runs": [{**{k: r[k] for k in ("id", "bot", "title", "status", "parent", "created")}, "why": flows.why(r)} for r in w.store.runs()],
             "waiting": [{**r, "busy": flows.busy(w, r["id"])} for r in w.store.runs("waiting", 100)],
             "outbox": [{**o, "with_music": music_api.without_music(w, o)} for o in w.store.outbox()], "dry_run": not config.live_media()}
 

@@ -654,7 +654,7 @@ def test_the_bot_stops_before_it_could_pay(client, monkeypatch):
     monkeypatch.setattr(httpx, "AsyncClient", None)
     rid = post(client, f"ws/{E}/bots/ugc_story/run", {"inputs": {"template": "gift_story", "cost_mode": "lean"}})["id"]
     r = settle(client, rid)
-    assert "only free test videos" in r["steps"]["brief"]["output"]["Stopped"] and store().run_cost(rid) == 0
+    assert "still locked for paid videos" in r["steps"]["brief"]["output"]["Stopped"] and store().run_cost(rid) == 0
 
 
 def test_ai_plan_is_asked_again_with_what_is_wrong(client, monkeypatch):

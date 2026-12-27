@@ -60,6 +60,7 @@ dt{color:var(--soft)}dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
 .runs button{width:100%;display:flex;justify-content:space-between;gap:10px;background:none;border:0;border-top:1px solid var(--line);padding:9px 4px;cursor:pointer;text-align:left}
 .runs button:hover,.runs button[aria-pressed=true]{background:#e6ebea}
 .runs span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.runs .badge{white-space:normal;overflow-wrap:anywhere}
 .st{font-size:14px;font-weight:600;white-space:nowrap}
 .st.waiting{color:var(--human)}.st.done{color:var(--out)}.st.blocked,.st.failed,.st.rejected{color:var(--bad)}.st.running{color:var(--ai)}
 .stack{display:grid;gap:16px}
@@ -256,11 +257,11 @@ function detail(b){
     S.run?.ctx.child?el('div',{class:'row'},el('button',{class:'btn go',onclick:safe(()=>openRun(S.run.ctx.child))},'Watch that bot')):null].filter(Boolean)}
 const botName=id=>bot(id)?.name||id;
 function runsList(){return[el('h3',{},'Recent runs'),S.data.runs.length?el('ul',{class:'runs'},S.data.runs.slice(0,9).map(r=>
-  el('li',{},el('button',{'aria-pressed':String(S.run?.id===r.id),onclick:safe(()=>openRun(r.id))},el('span',{},botName(r.bot)+': '+r.title,el('span',{class:'when'},'#'+r.id+', started '+when(r.created))),el('span',{class:'st '+r.status},STATUS[r.status]))))):el('p',{class:'muted'},'Nothing has run yet.')]}
+  el('li',{},el('button',{'aria-pressed':String(S.run?.id===r.id),onclick:safe(()=>openRun(r.id))},el('span',{},botName(r.bot)+': '+r.title,el('span',{class:'when'},'#'+r.id+', started '+when(r.created)),r.why?el('span',{class:'badge bad'},r.why):null),el('span',{class:'st '+r.status},STATUS[r.status]))))):el('p',{class:'muted'},'Nothing has run yet.')]}
 function refreshRun(){const b=bot(),w=$('#canvas');if(!w)return;const x=w.scrollLeft,a=document.activeElement?.dataset?.n;
   w.replaceChildren(canvas(b));w.scrollLeft=x;if(a)w.querySelector(`[data-n="${a}"]`)?.focus();
   $('#detail').replaceChildren(...detail(b));$('#runs').replaceChildren(...runsList())}
-async function openRun(id){S.run=await W('runs/'+id);S.bot=S.run.bot;S.node=null;S.tab='bots';S.form=null;await load();draw();follow(S.ws,id)}
+async function openRun(id){S.run=await W('runs/'+id);S.bot=S.run.bot;S.node=Object.entries(S.run.steps).find(([,s])=>['blocked','failed'].includes(s.status))?.[0]||null;S.tab='bots';S.form=null;await load();draw();follow(S.ws,id)}
 const following=new Set();
 async function follow(ws,id){const key=ws+id,mine=()=>S.ws===ws&&S.run?.id===id;if(following.has(key))return;following.add(key);
   try{while(mine()&&S.run.status==='running'){await new Promise(r=>setTimeout(r,250));const r=await api(`ws/${ws}/runs/${id}`);if(!mine())return;

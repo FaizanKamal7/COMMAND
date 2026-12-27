@@ -89,6 +89,8 @@ def test_risky_or_unclear_goes_to_human(client, msg):
 
 def test_order_takes_stock_only_after_approval(client):
     assert run(client, "orders", sku="STRAP-01", engraving="<3 Anna", customer="A1")["status"] == "blocked"
+    top = client.get(f"/api/ws/{E}").json()["runs"][0]  # the list of runs says why it stopped
+    assert top["status"] == "blocked" and len(top["why"]) > 10
     r = run(client, "orders", sku="STRAP-01", engraving="Anna & Tom", customer="A2")
     assert "Anna &amp; Tom" in r["ctx"]["svg"] and store().product("STRAP-01")["stock"] == 20
     decide(client, r["id"])
