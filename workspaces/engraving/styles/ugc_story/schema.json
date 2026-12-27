@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ugc_story plan",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["template", "title", "angle", "hook_type", "engraving_tone", "occasion", "cast_id", "product_id", "engraving", "bible",
+               "hook_words", "beats", "missing_footage", "end_card", "music_mood", "caption"],
+  "properties": {
+    "template": {"enum": ["gift_story", "everyday_carry", "maker_process"]},
+    "title": {"type": "string", "minLength": 1, "maxLength": 60},
+    "angle": {"enum": ["partner_funny", "partner_romantic", "dad_wholesome", "dad_funny", "friend_funny", "anniversary", "long_distance", "self_treat", "maker"]},
+    "hook_type": {"enum": ["question", "pov", "bold_statement"]},
+    "engraving_tone": {"enum": ["funny", "cheeky_mild", "warm", "romantic"]},
+    "occasion": {"enum": ["none", "valentinstag", "geburtstag", "jahrestag", "vatertag", "weihnachten"]},
+    "cast_id": {"type": "string", "minLength": 1},
+    "product_id": {"type": "string", "minLength": 1},
+    "engraving": {
+      "type": "object", "additionalProperties": false, "required": ["line1", "line2"],
+      "properties": {"line1": {"type": "string", "minLength": 1, "maxLength": 60}, "line2": {"type": "string", "maxLength": 60}}
+    },
+    "bible": {
+      "type": "object", "additionalProperties": false, "required": ["world", "cast", "locations", "props"],
+      "properties": {
+        "world": {
+          "type": "object", "additionalProperties": false, "required": ["season", "grade", "camera"],
+          "properties": {"season": {"type": "string", "maxLength": 60}, "grade": {"type": "string", "maxLength": 160}, "camera": {"type": "string", "maxLength": 160}}
+        },
+        "cast": {
+          "type": "array", "maxItems": 2,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["role", "looks"],
+            "properties": {
+              "role": {"enum": ["giver", "receiver"]},
+              "looks": {"type": "object", "minProperties": 1, "propertyNames": {"$ref": "#/$defs/id"}, "additionalProperties": {"type": "string", "minLength": 5, "maxLength": 200}}
+            }
+          }
+        },
+        "locations": {
+          "type": "array", "minItems": 1, "maxItems": 6,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["id", "prompt", "light", "time"],
+            "properties": {"id": {"$ref": "#/$defs/id"}, "prompt": {"type": "string", "minLength": 10, "maxLength": 400},
+                           "light": {"type": "string", "minLength": 3, "maxLength": 160}, "time": {"type": "string", "minLength": 3, "maxLength": 40}}
+          }
+        },
+        "props": {
+          "type": "array", "maxItems": 6,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["id", "description", "states"],
+            "properties": {"id": {"$ref": "#/$defs/id"}, "description": {"type": "string", "minLength": 3, "maxLength": 200},
+                           "states": {"type": "array", "minItems": 1, "maxItems": 5, "uniqueItems": true, "items": {"type": "string", "minLength": 2, "maxLength": 40}}}
+          }
+        }
+      }
+    },
+    "hook_words": {
+      "type": "array", "minItems": 1, "maxItems": 14,
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["text", "weight"],
+        "properties": {"text": {"type": "string", "minLength": 1, "maxLength": 30}, "weight": {"enum": ["big", "italic", "small"]}}
+      }
+    },
+    "beats": {
+      "type": "array", "minItems": 3, "maxItems": 12,
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["id", "role", "vo", "shots"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^B[1-9][0-9]?$"},
+          "role": {"type": "string"},
+          "vo": {"type": "string", "minLength": 1, "maxLength": 160},
+          "caption_mode": {"enum": ["kinetic_hook", "single_word", "none"]},
+          "caption_y": {"type": "number", "minimum": 0.1, "maximum": 0.8},
+          "shots": {"type": "array", "minItems": 1, "maxItems": 4, "items": {"$ref": "#/$defs/shot"}}
+        }
+      }
+    },
+    "missing_footage": {
+      "type": "array", "maxItems": 12,
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["what", "seconds", "for_shot"],
+        "properties": {"what": {"type": "string", "minLength": 5, "maxLength": 300}, "seconds": {"type": "number", "minimum": 1, "maximum": 30}, "for_shot": {"type": "string"}}
+      }
+    },
+    "end_card": {
+      "type": "object", "additionalProperties": false, "required": ["slogan", "show_search_bar", "snow"],
+      "properties": {"slogan": {"type": "string", "minLength": 1, "maxLength": 50}, "show_search_bar": {"type": "boolean"}, "snow": {"type": "boolean"}}
+    },
+    "music_mood": {"enum": ["warm", "romantic", "funny", "cosy", "uplifting", "christmas"]},
+    "caption": {"type": "string", "minLength": 1, "maxLength": 300}
+  },
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[a-z][a-z0-9_]{1,39}$"},
+    "shot": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "source", "location", "people", "props", "product_visible", "image_prompt", "weight"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^B[1-9][0-9]?[a-d]$"},
+        "source": {"enum": ["real_photo", "real_clip", "ai_still", "ai_clip"]},
+        "footage_id": {"type": "string", "maxLength": 80},
+        "location": {"$ref": "#/$defs/id"},
+        "people": {
+          "type": "array", "maxItems": 4,
+          "items": {"type": "object", "additionalProperties": false, "required": ["role", "look"], "properties": {"role": {"type": "string"}, "look": {"type": "string"}}}
+        },
+        "props": {
+          "type": "array", "maxItems": 6,
+          "items": {"type": "object", "additionalProperties": false, "required": ["id", "state"], "properties": {"id": {"type": "string"}, "state": {"type": "string"}}}
+        },
+        "shows_change": {"type": "array", "maxItems": 3, "items": {"type": "string"}},
+        "product_visible": {"enum": ["none", "small", "hero"]},
+        "image_prompt": {"type": "string", "minLength": 10, "maxLength": 900},
+        "motion": {"type": "string", "maxLength": 400},
+        "zoom": {"enum": ["in", "out", "pan_left", "pan_right"]},
+        "talking": {"type": "boolean"},
+        "weight": {"type": "number", "minimum": 0.2, "maximum": 5},
+        "sfx": {"enum": ["none", "box_lid", "paper", "laser_hum"]}
+      }
+    }
+  }
+}

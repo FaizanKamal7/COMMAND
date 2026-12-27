@@ -11,11 +11,10 @@ from . import config, vault
 
 log = logging.getLogger("keys")
 KEYS = {
-    "OPENROUTER_API_KEY": dict(label="OpenRouter", use="Most video models, with one key.",
+    "OPENROUTER_API_KEY": dict(label="OpenRouter", use="Most video models and Lyria music, with one key.",
                                links=[["Make a key", "https://openrouter.ai/settings/keys"], ["Buy credits", "https://openrouter.ai/settings/credits"]]),
     "FAL_KEY": dict(label="fal.ai (optional)", use="Adds the model LTX-2.3 Fast.",
                     links=[["Make a key", "https://fal.ai/dashboard/keys"]]),
-    "ACE_MUSIC_API_KEY": dict(label="ACE Music", use="For music.", links=[["Log in, then open the Developer page", "https://acemusic.ai"]]),
 }
 
 
@@ -139,7 +138,6 @@ async def test(name: str) -> str:
     url, auth, params = {
         "OPENROUTER_API_KEY": ("https://openrouter.ai/api/v1/key", f"Bearer {key}", {}),
         "FAL_KEY": ("https://api.fal.ai/v1/models/pricing", f"Key {key}", {"endpoint_id": config.FAL_MODEL}),
-        "ACE_MUSIC_API_KEY": ("https://api.acemusic.ai/v1/tasks", f"Bearer {key}", {"limit": "1"}),
     }[name]
     try:
         async with httpx.AsyncClient(timeout=20) as client:

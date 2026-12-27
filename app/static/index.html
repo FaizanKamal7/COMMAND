@@ -29,6 +29,7 @@ main{max-width:1320px;margin:0 auto;padding:24px}
 .btn.go{background:var(--ai);border-color:var(--ai);color:#fff;font-weight:600}
 .btn:hover{filter:brightness(.95)}.btn:disabled{opacity:.5;cursor:default}
 :focus-visible{outline:3px solid #f0b24a;outline-offset:2px}
+[hidden]{display:none!important}
 label{display:block;font-size:14px;font-weight:600}
 input,textarea,select{width:100%;margin-top:4px;border:1px solid #93a19d;border-radius:6px;background:#fff;padding:8px 10px;font-weight:400}
 textarea{display:block;resize:vertical;min-height:64px}input,select{display:block;min-height:42px}
@@ -299,7 +300,8 @@ function board(run,items){return el('div',{class:'board'},items.map(it=>boardIte
 function boardItem(run,it){const busy=run.busy?.[it.id],off=!!busy,has=a=>it.actions?.includes(a);
   const doIt=(action,payload)=>safe(async()=>{await W(`runs/${run.id}/items/${it.id}/${action}`,{payload});toast('Working on '+it.id+'…');await settleRun(run.id)});
   const prompt=el('textarea',{rows:5,value:it.prompt||''}),line=el('textarea',{rows:2,value:it.text||''}),motion=el('textarea',{rows:3,value:it.motion||''});
-  const inp=el('input',{type:'number',min:0,max:it.clip_max??7,step:0.1,value:it.clip_in??0.5,style:'width:90px;display:inline-block;margin:0 6px',onkeydown:e=>{if(e.key==='Enter')e.preventDefault()}});
+  // form:'' keeps this field out of the approval form: a start like 3.08 is not a step of 0.1, and the browser would silently refuse Approve.
+  const inp=el('input',{type:'number',form:'',min:0,max:it.clip_max??7,step:0.1,value:it.clip_in??0.5,style:'width:90px;display:inline-block;margin:0 6px',onkeydown:e=>{if(e.key==='Enter')e.preventDefault()}});
   const model=it.models?modelSelect(it.models,it.model,it.kind==='voice'?()=>doIt('model',{model:model.value})():null):null;if(model&&off)model.disabled=true;
   return el('div',{class:'item'+(it.approved?' ok':'')},el('b',{},`${it.id} · ${it.role}`),' ',it.approved?el('span',{class:'tag good'},'Approved'):null,busy?el('span',{class:'tag'},'Working…'):null,
     it.note?el('div',{class:'muted',style:'font-size:13px'},it.note):null,
@@ -405,28 +407,44 @@ function productForm(p){return el('form',{class:'panel',onsubmit:safe(async e=>{
       required:['name','sku','price','max_chars','max_lines','stock','min_price','cost','production_days'].includes(k),readonly:k==='sku'&&p.sku})))),
   el('div',{style:'display:flex;gap:10px;margin-top:18px'},el('button',{class:'btn go'},'Save product'),el('button',{class:'btn',type:'button',onclick:()=>{S.edit=null;draw()}},'Cancel')))}
 
-// ---- catalog: the real straps and the cast library ----
-const PFIELDS=[['id','Id (a-z, 0-9, _)'],['name','Name'],['fit','Width or fit, e.g. 20 mm or Apple Watch 44 mm'],['colour','Colour'],['leather','Leather'],['buckle','Buckle'],['stitching','Stitching'],['inner_side','Inner side (where the engraving goes)'],['engraving_max_chars','Max characters per line','int'],['engraving_lines','Max lines','int']];
+// ---- catalog: the real products and the cast library ----
+// strap: only for watch straps. more: optional for straps, required for everything else.
+const PFIELDS=[['id','Id (a-z, 0-9, _)'],['name','Name'],['fit','Width or fit, e.g. 20 mm or Apple Watch 44 mm','strap'],['colour','Colour'],['leather','Material, e.g. full-grain cowhide'],['buckle','Buckle','strap'],['stitching','Stitching','strap'],['inner_side','Inner side (where the engraving goes)','strap'],['size_mm','Size in mm: length x width x height, e.g. 110 x 90 x 15','more'],['engrave_surface','Where the engraving goes (English)','more'],['engrave_look','How the engraving looks (English), e.g. powder coat removed, bright steel shows','more'],['handling','How it is held and how it rests (English)','more'],['engraving_max_chars','Max characters per line','int'],['engraving_lines','Max lines','int']];
 function catalogView(){const c=S.cat;if(!c)return[page('Catalog','Loading…')];if(S.edit)return[catalogForm(S.edit)];
-  return[page('Catalog','Your real straps and the people who appear in the videos. Every scene uses these photos as references.',el('button',{class:'btn go',onclick:()=>{S.edit={engraving_max_chars:28,engraving_lines:2};draw()}},'Add strap')),
-    el('div',{class:'stack'},c.products.map(productCard),
+  return[page('Catalog','Your real products and the people who appear in the videos. Every scene uses these photos as references.',el('button',{class:'btn go',onclick:()=>{S.edit={category:'strap',custom_allowed:true,engraving_max_chars:28,engraving_lines:2};draw()}},'Add product')),
+    el('div',{class:'stack'},c.products.map(productCard),footagePanel(c),
       el('section',{class:'panel'},el('h3',{},'Cast library'),el('p',{class:'muted',style:'margin:4px 0 0'},'One front portrait and one half-body shot per person, made once and approved by you. '+(c.live?`Each AI picture costs about ${money(c.image_price)}.`:'Dry run: the pictures are free placeholders.')+' Only approved casts are used.'),
         el('div',{class:'cast'},c.casts.map(castCard)),castForm()))]}
 function productCard(p){const ups=el('select',{style:'width:auto'},S.cat.photo_kinds.map(k=>el('option',{},k)));
-  return el('section',{class:'panel'},el('div',{class:'head',style:'margin:0'},el('div',{},el('h3',{},p.name+(p.example?' (example)':'')),el('p',{class:'muted'},`${p.id} · ${p.fit} · ${p.colour} · ${p.fits_most_watches?'fits almost any watch':p.apple_watch?'passend für Apple Watch':'only this fit'}`)),
+  return el('section',{class:'panel'},el('div',{class:'head',style:'margin:0'},el('div',{},el('h3',{},p.name+(p.example?' (example)':'')),el('p',{class:'muted'},p.category==='strap'?`${p.id} · ${p.fit} · ${p.colour} · ${p.fits_most_watches?'fits almost any watch':p.apple_watch?'passend für Apple Watch':'only this fit'}`:`${p.id} · ${S.cat.categories[p.category]} · ${p.colour} · ${p.size_mm.join(' x ')} mm`)),
       el('div',{class:'row',style:'margin:0'},el('button',{class:'btn',onclick:()=>{S.edit=p;draw()}},'Edit'),el('button',{class:'btn',onclick:safe(async()=>{if(!confirm('Remove '+p.name+'?'))return;await W(`catalog/products/${p.id}/remove`,{});await refreshCat('Removed')})},'Remove'))),
-    p.problems.length?el('div',{class:'warn'},p.problems.join(' ')):null,p.photo_count<2?el('div',{class:'warn'},'Add 2-4 real photos: outer side, inner side, buckle close-up. Until then this strap is not used for videos.'):null,
+    p.problems.length?el('div',{class:'warn'},p.problems.join(' ')):null,p.photo_count<2?el('div',{class:'warn'},'Add 2-4 real photos: outer side, inner side, buckle close-up. Until then this product is not used for videos.'):null,
     el('div',{class:'photos'},p.photos.map((ph,i)=>el('figure',{},el('img',{src:src(`catalog/${p.id}/${ph.file}`),alt:ph.kind}),el('span',{class:'tag'},(i?'':'best · ')+ph.kind),
       i?el('button',{class:'link',onclick:safe(async()=>{await W(`catalog/products/${p.id}/photos/${ph.file}/first`,{});await refreshCat('Saved')})},'Make best'):null,' ',
       el('button',{class:'link',onclick:safe(async()=>{await W(`catalog/products/${p.id}/photos/${ph.file}/remove`,{});await refreshCat('Removed')})},'Remove')))),
     p.photos.length<4?el('div',{class:'row'},el('span',{},'Add photo:'),ups,el('input',{type:'file',accept:'image/jpeg,image/png,image/webp',style:'width:auto',onchange:safe(async e=>{const f=e.target.files[0];if(!f)return;await upload(`catalog/products/${p.id}/photos?kind=${ups.value}`,f);await refreshCat('Photo added')})})):null)}
-function catalogForm(p){return el('form',{class:'panel',onsubmit:safe(async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));
-    for(const k of ['engraving_max_chars','engraving_lines'])d[k]=+d[k];d.fits_most_watches=!!d.fits_most_watches;d.apple_watch=!!d.apple_watch;
+function footagePanel(c){const name=id=>c.products.find(p=>p.id===id)?.name||id;
+  return el('section',{class:'panel'},el('h3',{},'Real footage'),el('p',{class:'muted',style:'margin:4px 0 0'},'Your own videos and photos for the UGC story: the laser at work, hands, the real box, finished engravings. Film upright. Real shots are used before AI pictures. Videos are cut to 60 seconds. Everything stays on this computer.'),
+    c.footage.length?el('div',{class:'photos'},c.footage.map(f=>el('figure',{},f.source==='real_clip'?el('video',{src:src('footage/'+f.file),controls:true,muted:true,preload:'metadata',style:'width:100%;max-width:200px;max-height:300px'}):el('img',{src:src('footage/'+f.file),alt:f.shows,style:'max-width:200px;max-height:300px'}),
+      el('span',{class:'tag'},c.footage_kinds[f.kind]),el('div',{style:'font-size:14px'},f.shows),el('div',{class:'muted',style:'font-size:13px'},[f.seconds?f.seconds.toFixed(1)+' s':'photo',f.product_id?name(f.product_id):'every product',f.engraving&&'engraving: '+f.engraving,f.orientation==='landscape'&&'filmed sideways: only the middle is visible'].filter(Boolean).join(' · ')),
+      el('button',{class:'link',onclick:safe(async()=>{if(!confirm('Remove this shot?'))return;await W(`catalog/footage/${f.id}/remove`,{});await refreshCat('Removed')})},'Remove')))):null,
+    el('form',{class:'card',style:'margin-top:16px',onsubmit:safe(async e=>{e.preventDefault();const d=new FormData(e.target),b=e.submitter;b.disabled=true;toast('Preparing the file…');try{const q=new URLSearchParams({kind:d.get('kind'),product_id:d.get('product_id'),shows:d.get('shows'),engraving:d.get('engraving')});await upload('catalog/footage?'+q,d.get('file'));await refreshCat('Shot added')}finally{b.disabled=false}})},
+      el('div',{class:'grid'},el('label',{},'Video or photo',el('input',{type:'file',name:'file',required:true,accept:'video/*,image/jpeg,image/png,image/webp'})),
+        el('label',{},'Kind of shot',el('select',{name:'kind'},Object.entries(c.footage_kinds).map(([k,v])=>el('option',{value:k},v)))),
+        el('label',{},'Product',el('select',{name:'product_id'},el('option',{value:''},'Every product'),c.products.map(p=>el('option',{value:p.id},p.name)))),
+        el('label',{},'What it shows (English)',el('input',{name:'shows',required:true,minlength:5,maxlength:300,placeholder:'top view: the laser engraves a name on the cognac strap'})),
+        el('label',{},'Readable engraving, exactly (line 1 / line 2); empty if none',el('input',{name:'engraving',maxlength:130}))),
+      el('div',{class:'row'},el('button',{class:'btn go'},'Add shot'))))}
+function catalogForm(p){const rules=[],sync=()=>rules.forEach(f=>f(cat.value==='strap')),cat=el('select',{name:'category',onchange:()=>sync()},Object.entries(S.cat.categories).map(([k,v])=>el('option',{value:k,selected:k===(p.category||'strap')},v)));
+  const watch=el('div',{class:'row'},el('label',{class:'inline'},el('input',{type:'checkbox',name:'fits_most_watches',checked:!!p.fits_most_watches}),'Fits almost any watch with this lug width (allows "für fast jede Uhr")'),
+    el('label',{class:'inline'},el('input',{type:'checkbox',name:'apple_watch',checked:!!p.apple_watch}),'Apple Watch strap (said only as "passend für Apple Watch")'));rules.push(s=>{watch.hidden=!s});
+  const form=el('form',{class:'panel',onsubmit:safe(async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));
+    for(const k of ['engraving_max_chars','engraving_lines'])d[k]=+d[k];d.size_mm=(d.size_mm||'').split(/[x×;]/).map(s=>parseFloat(s.trim().replace(',','.')));if(d.size_mm.length!==3||d.size_mm.some(n=>!(n>0))){if((e.target.elements.size_mm.value||'').trim())throw Error('Write the size as three numbers, for example 110 x 90 x 15.');d.size_mm=[]}
+    for(const k of ['fits_most_watches','apple_watch'])d[k]=!!d[k]&&d.category==='strap';d.custom_allowed=!!d.custom_allowed;
     if(!p.id&&S.cat.products.some(x=>x.id===d.id))throw Error('This id is already used.');await W('catalog/products',d);S.edit=null;await refreshCat('Saved')})},
-  el('h2',{},p.name||'New strap'),el('div',{class:'grid'},PFIELDS.map(([k,l,t])=>el('label',{},l,el('input',{name:k,value:p[k]??'',type:t?'number':'text',required:true,readonly:k==='id'&&!!p.id})))),
-  el('div',{class:'row'},el('label',{class:'inline'},el('input',{type:'checkbox',name:'fits_most_watches',checked:!!p.fits_most_watches}),'Fits almost any watch with this lug width (allows "für fast jede Uhr")'),
-    el('label',{class:'inline'},el('input',{type:'checkbox',name:'apple_watch',checked:!!p.apple_watch}),'Apple Watch strap (said only as "passend für Apple Watch")')),
-  el('div',{class:'row'},el('button',{class:'btn go'},'Save strap'),el('button',{class:'btn',type:'button',onclick:()=>{S.edit=null;draw()}},'Cancel')))}
+  el('h2',{},p.name||'New product'),el('label',{},'Category',cat),el('div',{class:'grid'},PFIELDS.map(([k,l,t])=>{const input=el('input',{name:k,value:Array.isArray(p[k])?p[k].join(' x '):p[k]??'',type:t==='int'?'number':'text',readonly:k==='id'&&!!p.id}),row=el('label',{},l,input);rules.push(s=>{row.hidden=t==='strap'&&!s;input.required=t==='strap'?s:t==='more'?!s:true});return row})),
+  watch,el('div',{class:'row'},el('label',{class:'inline'},el('input',{type:'checkbox',name:'custom_allowed',checked:p.custom_allowed!==false}),'Customers can choose their own text (allows "dein eigener Text")')),
+  el('div',{class:'row'},el('button',{class:'btn go'},'Save product'),el('button',{class:'btn',type:'button',onclick:()=>{S.edit=null;draw()}},'Cancel')));sync();return form}
 async function refreshCat(m){S.cat=await W('catalog');await load();draw();if(m)toast(m)}
 function castCard(c){const kinds=S.cat.cast_kinds;
   const pic=(p,shot)=>{const f=p[shot],ok=p[shot+'_ok'],base=`casts/${c.id}/${p.key}/${shot}`;
@@ -447,24 +465,24 @@ function castForm(){const kinds=S.cat.cast_kinds;return el('form',{class:'card',
   el('div',{class:'row'},el('button',{class:'btn go'},'Save cast')))}
 
 // ---- experiments: budget, what each video tried, how it did ----
-const DIMS=[['angle','Angle'],['hook_type','Hook'],['engraving_tone','Tone'],['occasion','Occasion'],['cast_id','Cast'],['product_id','Product']];
+const DIMS=[['template','Story'],['angle','Angle'],['hook_type','Hook'],['engraving_tone','Tone'],['occasion','Occasion'],['cast_id','Cast'],['product_id','Product']];
 // ---- the music library ----
 const PROVIDER={upload:'Uploaded','dry-run':'Placeholder (dry run)','openrouter-lyria-free':'Lyria 3 clip, free','openrouter-lyria':'Lyria 3 clip, paid','local-acestep':'ACE-Step on this computer'};
 async function refreshMusic(m){await load();draw();if(m)toast(m)}
 function moodPick(){const m=S.mus.moods,bpm=el('input',{name:'bpm',type:'number',min:40,max:220,required:true,value:Object.values(m)[0],style:'width:90px'});
   return[el('label',{class:'inline'},'Mood',el('select',{name:'mood',style:'width:auto',onchange:e=>{bpm.value=m[e.target.value]}},Object.keys(m).map(k=>el('option',{},k)))),el('label',{class:'inline'},'Speed (bpm)',bpm)]}
 function musicView(){const x=S.mus;if(!x)return[page('Music','Loading…')];
-  const price=()=>{const p=x.providers.find(p=>p.id===prov.value)?.price||0,n=+count.value||0;total.textContent=x.dry_run?'Dry run: free placeholders.':p?`${n} × ${money(p)} = ${money(n*p)}`:'Free';},
-    prov=el('select',{style:'width:auto',onchange:()=>price()},x.providers.map(p=>el('option',{value:p.id,selected:p.id===x.default},p.label))),
+  const price=()=>{const p=x.providers.find(p=>p.id===prov.value)?.price||0,n=+count.value||0;total.textContent=!prov.value?'':x.dry_run?'Dry run: free placeholders.':p?`${n} × ${money(p)} = ${money(n*p)}`:'Free';},
+    prov=el('select',{style:'width:auto',required:true,onchange:()=>price()},el('option',{value:''},'Choose…'),x.providers.map(p=>el('option',{value:p.id,selected:p.id===x.default},p.label))),
     count=el('input',{type:'number',min:1,max:5,value:1,required:true,style:'width:70px',oninput:()=>price()}),total=el('b',{});price();
   const have=k=>x.tracks.filter(t=>t.mood===k&&t.kept&&!(x.live&&t.provider==='dry-run')).length;
   return[page('Music','Your own background tracks, used again and again. The script picks a mood; the app picks the kept track of that mood that was used least.'),
     el('div',{class:'stack'},
-      el('section',{class:'panel'},el('h3',{},'Upload a track (free)'),el('p',{class:'muted',style:'margin:4px 0 0'},'Make an instrumental track without vocals at ',el('a',{href:'https://acemusic.ai',target:'_blank',rel:'noopener'},'acemusic.ai'),' with the model ACE-Step 1.5, 20 to 40 seconds or longer (the first 60 seconds are used). Songs from their other models may not be used in ads on the free plan.'),
+      el('section',{class:'panel'},el('h3',{},'Upload a track (free, recommended)'),el('p',{class:'muted',style:'margin:4px 0 0'},'Make an instrumental track without vocals at ',el('a',{href:'https://acemusic.ai',target:'_blank',rel:'noopener'},'acemusic.ai'),' with the model ACE-Step 1.5, 20 to 40 seconds or longer (the first 60 seconds are used). Songs from their other models may not be used in ads on the free plan.'),
         el('form',{onsubmit:safe(async e=>{e.preventDefault();const d=new FormData(e.target),b=e.submitter;b.disabled=true;try{const q=new URLSearchParams({mood:d.get('mood'),bpm:d.get('bpm'),model:d.get('model'),note:d.get('note')});await upload('music/upload?'+q,d.get('file'));await refreshMusic('Track added')}finally{b.disabled=false}})},
           el('div',{class:'row'},el('input',{type:'file',name:'file',required:true,'aria-label':'Music file',accept:'audio/*,.mp3,.wav,.flac,.ogg,.m4a',style:'width:auto'}),moodPick()),
           el('div',{class:'row'},el('label',{class:'inline'},'Made with',el('select',{name:'model',required:true,style:'width:auto'},el('option',{value:''},'Choose…'),el('option',{},x.upload_model),el('option',{value:'other'},'Another model'))),el('label',{class:'inline'},'Source note',el('input',{name:'note',maxlength:300,placeholder:'for example the link to the song'})),el('button',{class:'btn go'},'Add track')))),
-      el('section',{class:'panel'},el('h3',{},'Generate tracks'),el('p',{class:'muted',style:'margin:4px 0 0'},'Instrumental only. The prompt is made of fixed words, so it never names an artist or a song.'),
+      el('section',{class:'panel'},el('h3',{},'Or generate tracks'),el('p',{class:'muted',style:'margin:4px 0 0'},'Instrumental only. The prompt is made of fixed words, so it never names an artist or a song.'),
         !x.dry_run&&!x.has_key?el('div',{class:'warn'},'Add the OpenRouter key on the Settings page first.'):null,
         el('form',{onsubmit:safe(async e=>{e.preventDefault();const d=new FormData(e.target),b=e.submitter,n=+count.value,p=prov.value;b.disabled=true;let made=0;try{for(;made<n;made++){toast(`Making track ${made+1} of ${n}…`);await W('music/generate',{provider:p,mood:d.get('mood'),bpm:+d.get('bpm')})}await refreshMusic(`${n} track(s) made. Listen and keep the good ones.`)}catch(err){if(made)await refreshMusic();throw Error((made?`${made} of ${n} made. `:'')+err.message)}finally{b.disabled=false}})},
           el('div',{class:'row'},el('label',{class:'inline'},'With',prov),moodPick(),el('label',{class:'inline'},'How many',count),el('button',{class:'btn go'},'Generate'),total)),

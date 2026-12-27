@@ -8,7 +8,7 @@ from app import ai, styles
 from app.bots import node
 from app.flows import Blocked
 
-from . import catalog, experiments  # noqa: F401  (experiments: used by the Experiments page)
+from . import catalog, experiments, footage  # noqa: F401  (used by the Catalog and Experiments pages)
 
 # Video styles: one folder each in styles/. single_take is the original Video maker.
 STYLES = styles.load(Path(__file__).parent / "styles", f"{__package__}.styles")

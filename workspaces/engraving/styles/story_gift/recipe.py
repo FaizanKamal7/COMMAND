@@ -107,9 +107,14 @@ def casts(t) -> list[dict]:
     return approved or ([] if config.live_media() else catalog.DEMO_CASTS)
 
 
+def straps(base: Path) -> list[dict]:
+    """This story is about a watch strap; the catalog may hold other products too."""
+    return catalog.usable(base, config.live_media(), (catalog.STRAP,))
+
+
 async def brief(ctx, t):
     base = t.data_dir("catalog")
-    products, people = catalog.usable(base, config.live_media()), casts(t)
+    products, people = straps(base), casts(t)
     if not products:
         raise Blocked("Add a strap with at least 2 real photos to the catalog first (Catalog page), so the video shows "
                       "your real product.")
@@ -128,7 +133,7 @@ async def brief(ctx, t):
 
 async def pick(ctx, t):
     base = t.data_dir("catalog")
-    variant, why = experiments.pick(spec(), t.videos(), casts(t), catalog.usable(base, config.live_media()))
+    variant, why = experiments.pick(spec(), t.videos(), casts(t), straps(base))
     ctx["variant"], ctx["why"], ctx["picked"] = variant, why, dict(variant)
     t.save_video(**variant, cost_mode=ctx["cost_mode"], chosen_by="scheduler")
     return {"Chosen": ", ".join(f"{k}={v}" for k, v in variant.items()), "Why": why}
@@ -148,7 +153,7 @@ def variant_options(ctx, t=None) -> dict[str, list[str]]:
 
 async def ok_variant(ctx, t):
     ctx["cast_ids"] = [c["id"] for c in casts(t)]
-    ctx["product_ids"] = [p["id"] for p in catalog.usable(t.data_dir("catalog"), config.live_media())]
+    ctx["product_ids"] = [p["id"] for p in straps(t.data_dir("catalog"))]
     opts = variant_options(ctx)
     est = estimate(t, ctx["cost_mode"])
     return {"context": f"{ctx['why']}\nChange anything before the idea is written. The idea costs about "

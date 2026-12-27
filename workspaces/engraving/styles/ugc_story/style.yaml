@@ -1,0 +1,164 @@
+# Story ads for every engravable product. The plan picks one of the templates below; a new template is only data here
+# plus one example plan in examples/. Viewers see and hear German; every prompt to a picture or video model is English.
+name: ugc_story
+title: UGC story
+description: Short story ad for any product, with recurring people, real footage first and rules against typical AI mistakes.
+status: active
+bot:
+  id: ugc_story
+  # The manager compares a task with these words. Words of the other bots (ad, video, strap, gift) would take work from them.
+  name: UGC story
+  job: Plans every shot of a 25-35 s UGC story from a template, for wallets, tumblers and all other products.
+  words: ugc template geldbörse becher tumbler wallet everyday maker
+# Phases 1-3 of 5 are built. Until picture and clip checks exist, the bot stops before it could pay for anything.
+dry_run_only: true
+total_seconds: [25, 35]
+
+# The beats of each template, in order. min/max: seconds. people: who may appear (cast keys). product: none, small or hero.
+# clip: cost modes in which this beat may have ONE AI clip. engraving: the engraving is shown and read out here.
+# source: what the shots of this beat must be; without it the plan decides. optional: the plan may leave the beat out.
+templates:
+  gift_story:
+    label: Gift story
+    enabled: true
+    for: a gift for a partner, dad or friend; the gift-giver tells it
+    categories: [strap, wallet, key_fob, tumbler, other]
+    angles: [partner_funny, partner_romantic, dad_wholesome, dad_funny, friend_funny, anniversary, long_distance]
+    words_total: [52, 74]
+    beats:
+      - {role: hook, min: 3.0, max: 6.8, shots: [1, 2], people: [giver], product: none, caption_mode: kinetic_hook, clip: [full],
+         job: the giver talks to the camera and names a problem the viewer knows}
+      - {role: problem, min: 2.0, max: 4.5, shots: [1, 2], people: [receiver], product: none, job: no idea what to give, or his old worn item}
+      - {role: discovery, min: 1.8, max: 4.0, shots: [1, 2], people: [giver], product: small, job: the giver finds the product}
+      - {role: detail, min: 2.0, max: 4.5, shots: [1, 3], people: [], product: hero, source: [real_photo, real_clip], job: the product up close}
+      - {role: engraving, min: 3.0, max: 5.5, shots: [1, 2], people: [], product: hero, engraving: true, caption_y: 0.68,
+         job: "close-up of the engraving, read out word for word"}
+      - {role: gift, min: 1.8, max: 3.5, shots: [1, 2], people: [giver, receiver], product: small, optional: true,
+         job: "the gift moment; the handing over happens in the cut"}
+      - {role: reaction, min: 2.5, max: 4.5, shots: [1, 2], people: [receiver], product: small, clip: [lean, full], job: one honest reaction}
+      - {role: payoff, min: 2.0, max: 4.5, shots: [1, 2], people: [giver, receiver], product: small, job: the product in everyday use}
+  everyday_carry:
+    label: Everyday carry
+    enabled: true
+    for: something people buy for themselves
+    categories: [strap, wallet, key_fob, tumbler, other]
+    angles: [self_treat]
+    words_total: [50, 72]
+    beats:
+      - {role: hook, min: 3.0, max: 6.0, shots: [1, 2], people: [giver], product: small, caption_mode: kinetic_hook, clip: [full],
+         job: a POV line or a bold statement}
+      - {role: morning, min: 3.0, max: 5.5, shots: [1, 2], people: [giver], product: small, job: the morning routine with the product}
+      - {role: use_1, min: 2.5, max: 5.0, shots: [1, 2], people: [giver], product: small, clip: [lean, full], job: first short moment of use}
+      - {role: use_2, min: 2.5, max: 5.0, shots: [1, 2], people: [giver], product: small, job: second short moment of use}
+      - {role: use_3, min: 2.5, max: 5.0, shots: [1, 2], people: [giver], product: small, optional: true, job: third short moment of use}
+      - {role: engraving, min: 3.0, max: 6.0, shots: [1, 2], people: [], product: hero, engraving: true, caption_y: 0.68,
+         job: "close-up of the personal engraving, read out word for word"}
+  maker_process:
+    label: Maker process
+    enabled: true
+    needs_footage: true     # paid videos wait until real laser footage exists; dry runs work without
+    for: trust and skill; how the engraving is made
+    categories: [strap, wallet, key_fob, pet_collar, tumbler, other]
+    angles: [maker]
+    words_total: [48, 70]
+    beats:
+      - {role: hook, min: 3.0, max: 6.0, shots: [1, 2], people: [], product: hero, caption_mode: kinetic_hook, source: [real_photo, real_clip],
+         job: the finished piece}
+      - {role: blank, min: 2.5, max: 5.0, shots: [1, 2], people: [], product: hero, source: [real_photo, real_clip], job: "rewind: the blank item"}
+      - {role: laser, min: 3.5, max: 6.5, shots: [1, 3], people: [], product: hero, source: [real_clip], footage: laser, job: laser engraving close-up}
+      - {role: finishing, min: 2.5, max: 5.0, shots: [1, 2], people: [], product: hero, source: [real_photo, real_clip], job: "cleaning, last check"}
+      - {role: engraving, min: 3.0, max: 6.0, shots: [1, 2], people: [], product: hero, engraving: true, caption_y: 0.68,
+         job: "the finished engraving, read out word for word"}
+      - {role: result, min: 2.5, max: 5.0, shots: [1, 2], people: [giver], product: small, clip: [lean, full], job: the piece in use}
+  # Later: switched off. Set enabled: true, write the beats and add an example plan.
+  send_your_item: {label: Send us your item, enabled: false, for: the customer's own item, categories: [other], angles: [self_treat], beats: []}
+  team_gift: {label: Team gift (companies), enabled: false, for: companies, categories: [other], angles: [self_treat], beats: []}
+
+# Every role of the beats above, for the lessons on the Business page.
+scenes:
+  - {id: hook, role: hook}
+  - {id: problem, role: problem}
+  - {id: discovery, role: discovery}
+  - {id: detail, role: detail}
+  - {id: engraving, role: engraving}
+  - {id: gift, role: gift}
+  - {id: reaction, role: reaction}
+  - {id: payoff, role: payoff}
+  - {id: morning, role: morning}
+  - {id: use_1, role: use_1}
+  - {id: use_2, role: use_2}
+  - {id: use_3, role: use_3}
+  - {id: blank, role: blank}
+  - {id: laser, role: laser}
+  - {id: finishing, role: finishing}
+  - {id: result, role: result}
+
+captions:
+  font: Montserrat-ExtraBold.ttf
+  size: 82
+  colour: "#FFFFFF"
+  highlight: "#FFC94D"
+  outline: 6
+  max_words_on_screen: 4
+  safe_bottom: 0.20
+  safe_right: 0.15
+  hook_size: 92
+  hook_seconds: 2.5
+
+end_card: {seconds: 2.3, shop: Stilvan, address: stilvan.de, dissolve_frames: 3}
+
+voice:
+  pad_seconds: 0.25
+  min_shot: 0.8            # no shot is shorter than this
+  max_speedup: 1.12
+  chars_per_second: 15
+  style: >-
+    Speak German in a warm, natural, conversational way, like telling a friend a story.
+    Relaxed and personal, not an announcer, not advertising.
+
+audio: {lufs: -14, ambient_db: -20, ambience_db: -30, ambience_duck_db: -6}
+
+# Rough cost of one gift_story, US dollars, before retries, with real product shots in the catalog.
+cost_modes:
+  full: {label: "Full: up to 2 AI clips", estimate: 1.35}
+  lean: {label: "Lean: 1 AI clip", estimate: 1.00}
+  stills_only: {label: "Stills only: no AI clip", estimate: 0.65}
+default_cost_mode: lean
+
+variants:
+  template: [gift_story, everyday_carry, maker_process]
+  angle: [partner_funny, partner_romantic, dad_wholesome, dad_funny, friend_funny, anniversary, long_distance, self_treat, maker]
+  hook_type: [question, pov, bold_statement]
+  engraving_tone: [funny, cheeky_mild, warm, romantic]
+  occasion: [none, valentinstag, geburtstag, jahrestag, vatertag, weihnachten]
+
+compat:
+  angle_cast:
+    partner_funny: couple
+    partner_romantic: couple
+    anniversary: couple
+    long_distance: couple
+    dad_wholesome: dad
+    dad_funny: dad
+    friend_funny: friends
+  angle_tones:
+    partner_funny: [funny, cheeky_mild]
+    partner_romantic: [romantic, warm]
+    dad_wholesome: [warm]
+    dad_funny: [funny, cheeky_mild]
+    friend_funny: [funny, cheeky_mild]
+    anniversary: [romantic, warm, funny]
+    long_distance: [romantic, warm]
+    self_treat: [funny, cheeky_mild, warm]
+    maker: [warm, funny]
+  occasion_angles:
+    valentinstag: [partner_funny, partner_romantic, anniversary, long_distance]
+    geburtstag: [partner_funny, partner_romantic, dad_wholesome, dad_funny, friend_funny]
+    jahrestag: [partner_funny, partner_romantic, anniversary, long_distance]
+    vatertag: [dad_wholesome, dad_funny]
+    weihnachten: [partner_funny, partner_romantic, dad_wholesome, dad_funny, friend_funny, anniversary, long_distance]
+
+hook_examples:
+  question: Du suchst noch ein Geschenk für ihn, aber hast keine Idee?
+  pov: "POV: Dein Lieblingsbecher hat deinen Namen drauf."
+  bold_statement: Diese Geldbörse gibt's genau einmal.

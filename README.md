@@ -67,6 +67,7 @@ Every kind of video is a **style**: one folder in `workspaces/engraving/styles/`
 |---|---|
 | `single_take` | The Video maker above: a front picture (2 s), an engraving picture that becomes a clip as long as the spoken line, three lines of text. Pictures are checked and remade up to twice. |
 | `story_gift` | **Story video**: a 22-30 s gift story in 7 scenes (hook, problem, discovery, product, engraving, reaction, payoff) with German voiceover, word-by-word captions and an end card. |
+| `ugc_story` | **UGC story**: a 25-35 s story for any product, from a template: gift story, everyday carry or maker process. Being built: free test videos only. |
 | `strap_swap_asmr`, `pov_text_only`, `unboxing` | Ideas for later. Only a description, no bot yet. |
 
 ### Make a story video
@@ -96,6 +97,23 @@ voice; no superlatives about the product; no customers, reviews or ratings; Appl
 "für fast jede Uhr" only for straps marked that way; only the engraving scene shows text; the label "Szene
 nachgestellt" is always on screen; the end card always says "Nur das Armband – Uhr nicht enthalten".
 
+### Make a UGC story (free test, phases 1-3 of 5)
+
+1. **Catalog** page: add products of any category (strap, wallet, key fob, pet collar, tumbler, other). Everything except
+   straps also needs its size, where the engraving goes, how it looks and how the product is held.
+2. **Catalog > Real footage**: add your own videos and photos (laser, hands, box, finished engraving). Film upright. They are
+   used before AI pictures. With a finished engraving, write its exact text: the script then uses the same words.
+3. Start the app with `DRY_RUN=1`, then **Bots > UGC story**. With paid AI switched on, the bot stops at the first step.
+4. You approve the experiment, the plan, one picture per place, every shot, and the test video. The video has a test voice,
+   your real shots and placeholders. It is on the Videos page, not in the outbox.
+
+The **critic** rewrites shots that AI gets wrong (buckling, pouring, handing over, floating objects) and shows what it changed.
+The plan is refused if clothes change within one place, an object skips a step, or a text breaks the rules for prices, reviews
+and brands. The **bible** of a plan (people and clothes, places, objects, light, camera) is added to every picture prompt by the
+app. A paid maker video waits until there is a real clip of the laser for the product.
+
+The templates are data in `workspaces/engraving/styles/ugc_story/style.yaml`. Your footage is in `data/files/engraving/footage/`.
+
 ### Choose the video model
 
 - **Settings** page: the default model and resolution for the Video maker and for each cost mode of Story video, and the
@@ -117,7 +135,7 @@ The **Music** page is your own library. The script picks only a mood (warm, roma
 christmas; you can change it when you approve the script). The app takes the kept track of that mood that was used
 least and fits it to the video. Without a fitting track the video is made without music, with a warning.
 
-- **Upload (free):** make an instrumental track on acemusic.ai with the model **ACE-Step 1.5** and add the file. Songs
+- **Upload (free, the default):** make an instrumental track on acemusic.ai with the model **ACE-Step 1.5** and add the file. Songs
   from their other models may not be used commercially on the free plan, so the form refuses them. It relies on what
   you choose there: the app cannot hear which model made a file.
 - **Lyria 3 clip, free:** through OpenRouter, with a price limit of $0. On 26 December 2026 OpenRouter answered that the
@@ -193,6 +211,7 @@ Costs on screen are estimates from the prices in `app/config.py`. A bot can go s
 | `workspaces/engraving/styles/` | One folder per video style |
 | `workspaces/engraving/catalog.py` | Straps (`products.yaml` on the data volume) and the cast library |
 | `workspaces/engraving/realism.py`, `qc.py`, `compliance.py`, `experiments.py` | Prompt rules, picture checks, text rules, experiment picker |
+| `workspaces/engraving/critic.py`, `footage.py` | What AI shots may not show and how it is fixed; your own videos and photos |
 | `app/styles.py` | Loads the style folders |
 | `app/editor.py`, `app/tts.py`, `app/vision.py`, `app/dryrun.py` | Story editing, voice, picture checks, free placeholders |
 | `app/vault.py`, `app/keys.py` | Keys from the environment or Secret Manager; keys saved on the Settings page |

@@ -23,11 +23,12 @@ LYRIA = "google/lyria-3-clip-preview"
 LYRIA_LICENCE = ("Made with Google Lyria 3 through OpenRouter, under Google's and OpenRouter's terms. The sound carries Google's "
                  "inaudible SynthID watermark, which marks it as AI-made.")
 PROVIDERS = {
-    "openrouter-lyria-free": dict(label="Lyria 3 clip, free", model=f"{LYRIA}:free", price=0.0),
+    "openrouter-lyria-free": dict(label="Lyria 3 clip, free (not available on 26 Dec 2026)", model=f"{LYRIA}:free", price=0.0),
     "openrouter-lyria": dict(label="Lyria 3 clip, paid", model=LYRIA, price=0.04),
     "local-acestep": dict(label="ACE-Step on this computer", model="acestep-v15-turbo", price=0.0),
 }
-DEFAULT = "openrouter-lyria-free"
+FREE = "openrouter-lyria-free"
+DEFAULT = "upload"  # your own tracks; the free Lyria model was not available on 26 December 2026
 
 
 class Failed(ValueError):

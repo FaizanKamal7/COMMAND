@@ -1,5 +1,6 @@
 """Text the code adds to every picture and motion prompt. The idea model never writes these, so they cannot be
 forgotten or watered down. Everything here is English, because the picture and video models follow English best."""
+import re
 from pathlib import Path
 
 from . import catalog
@@ -88,3 +89,118 @@ def references(spec: dict, cast: dict | None, product: dict | None, catalog_dir:
     if len(refs) > limit:
         refs = [*strap[:2], *halves]
     return [r for r in refs if r.is_file()][:limit]
+
+
+# ---- ugc_story: the bible of a plan, appended to every picture prompt ----
+# The plan model writes the bible once; this code adds the matching parts to each shot, so clothes, rooms, objects and light
+# cannot drift. story_gift does not use anything below.
+HAND_MM = 190  # an adult hand, from the wrist to the fingertip
+LOCK = ("Use the exact {thing} from the product reference images: same colour, material, shape, proportions, seams and finish. "
+        "Do not redesign or restyle it.")
+STORY_HANDS = "Hands: five fingers each, at most two hands, relaxed natural grip, realistic nails and skin, fingers not merging with any object."
+GRAVITY = "Real gravity and contact: every object rests on a surface or is held with a visible grip. Nothing floats."
+EMPTY_ROOM = "An empty place: no people, no hands, no products, no gift boxes."
+NAMES = {"giver": "the gift-giver", "receiver": "the receiver"}
+
+
+# The clothes in a cast description belong to its half-body photo. Here the plan's look decides.
+CLOTHES = re.compile(r"(,| and| with| in)\s+(a|an|his|her)\s+((?!\b(and|with)\b)[^,])*\b(sweater|sweatshirt|pullover|jumper|hoodie|t-shirt|shirt|overshirt|"
+                     r"blouse|cardigan|jacket|coat|blazer|dress|vest|top)\b", re.I)
+
+
+def _look(plan: dict, person: dict) -> str:
+    cast = next((c for c in plan["bible"]["cast"] if c["role"] == person["role"]), None)
+    return cast["looks"].get(person["look"], "") if cast else ""
+
+
+def _world(plan: dict) -> str:
+    w = plan["bible"]["world"]
+    return f"Season: {w['season']}. Colours: {w['grade']}. Camera: {w['camera']}."
+
+
+def place(plan: dict, location: str) -> dict:
+    return next(x for x in plan["bible"]["locations"] if x["id"] == location)
+
+
+def scale(product: dict) -> str:
+    """The product's real size, also next to a hand."""
+    if not product["size_mm"]:
+        return ""
+    longest = max(product["size_mm"])
+    return (f"Real size: {' x '.join(f'{x:g}' for x in product['size_mm'])} mm, so its longest side is about {longest / HAND_MM:.1f} times "
+            "the length of an adult hand.")
+
+
+def location_prompt(plan: dict, location: str) -> str:
+    """The reference picture of a place: made once, then passed to every shot there."""
+    x = place(plan, location)
+    return f"{x['prompt'].strip().rstrip('.')}. Light: {x['light']}. Time of day: {x['time']}. {_world(plan)} {EMPTY_ROOM} {NO_TEXT} {PHOTO}"
+
+
+def story_references(shot: dict, cast: dict | None, product: dict, catalog_dir: Path, limit: int, room: Path | None = None,
+                     before: Path | None = None) -> list[tuple[str, Path]]:
+    """(what it is, file) for one shot, most important first when there is not enough room: two product photos, the faces, the
+    place, the shot before in this place, then more product photos. Only front portraits: the half-body photos show other clothes."""
+    files = Path(catalog_dir).parent
+    photos = catalog.photo_paths(catalog_dir, product) if shot["product_visible"] != "none" else []
+    people = [(NAMES[p["role"]], catalog.person(cast, p["role"])) for p in shot["people"]] if cast else []
+    refs = [("the product", p) for p in photos[:2]]
+    refs += [(f"the face and hair of {name}", files / person["front"]) for name, person in people if person and person.get("front")]
+    refs += [("the place", room)] if room else []
+    refs += [("the shot before this one in the same place", before)] if before else []
+    refs += [("the product", p) for p in photos[2:]] if shot["product_visible"] == "hero" else []
+    return [(what, path) for what, path in refs if path.is_file()][:limit]
+
+
+def story_prompt(shot: dict, plan: dict, cast: dict | None, product: dict, refs: list[tuple[str, Path]], *, engraving: bool = False,
+                 lessons: list[str] | None = None) -> str:
+    """The picture prompt of one shot: what the plan wrote, then the people and clothes, place, objects, product and rules.
+    engraving: this shot shows the readable engraving."""
+    x, thing = place(plan, shot["location"]), catalog.CATEGORIES[product["category"]]["english"]
+    parts = [shot["image_prompt"].strip()]
+    if refs:
+        parts.append("Reference images, in this order: " + "; ".join(f"{n}. {what}" for n, (what, _) in enumerate(refs, 1)) + ".")
+    for p in shot["people"]:
+        person, name = catalog.person(cast, p["role"]) if cast else None, NAMES[p["role"]]
+        if person:
+            parts.append(f"{name[0].upper()}{name[1:]} is {CLOTHES.sub('', person['description'])}.")
+        parts.append(f"In this picture {name} wears exactly this: {_look(plan, p)}. Ignore the clothes in the reference images of this person's face.")
+    parts.append(f"Place: {x['prompt'].strip().rstrip('.')}. Light: {x['light']}. Time of day: {x['time']}.")
+    if any(what == "the place" for what, _ in refs):
+        parts.append("It is the same place as in the reference image, with the same furniture, walls and light.")
+    if any(what.startswith("the shot before") for what, _ in refs):
+        parts.append("Same people, clothes, objects and light as in the shot before; only the action and the framing are new.")
+    props = {p["id"]: p["description"] for p in plan["bible"]["props"]}
+    parts += [f"{props[p['id']].strip().rstrip('.').capitalize()}: {p['state'].replace('_', ' ')}." for p in shot["props"]]
+    worn = product["category"] in (catalog.STRAP, "pet_collar") and re.search(r"\bwear\w*\b", shot["image_prompt"], re.I)
+    if shot["product_visible"] != "none":
+        parts.append(f"The product: {catalog.describe(product)}.")
+        parts.append(LOCK.format(thing=thing))
+        parts += [s for s in (scale(product), f"How it is held and rests: {product['handling']}." if product["handling"] and not worn else "") if s]
+        if shot["product_visible"] == "small":
+            parts.append("The product is small in the picture and not the sharpest point.")
+    wrist = product["category"] == catalog.STRAP and shot["people"]
+    if wrist or re.search(r"\bwatch\b", shot["image_prompt"], re.I):
+        parts.append(WATCH_RULE)
+    if wrist:
+        parts.append("A watch on a wrist is always on the left wrist.")
+        if shot["product_visible"] != "none" and worn:
+            parts.append(STRAP_RULES)
+        elif shot["product_visible"] == "none" and re.search(r"\bold\b.*\bstrap\b", shot["image_prompt"], re.I):
+            parts += [OLD_STRAP, OLD_STRAP_FIT]
+    parts.append(GRAVITY)
+    if shot["people"] or shot["product_visible"] != "none":
+        parts.append(STORY_HANDS)
+    if engraving:
+        lines = [x for x in (plan["engraving"]["line1"], plan["engraving"]["line2"]) if x.strip()]
+        parts.append(f"The engraving is on the {product['engrave_surface']}: {product['engrave_look']}. The ONLY text in the picture is the "
+                     "engraving, exactly: " + " / ".join(f'"{x}"' for x in lines) + ". Spell it exactly like this, letter by letter. Nothing else "
+                     "is written anywhere.")
+    else:
+        if shot["product_visible"] != "none":
+            parts.append("The engraved side is turned away from the camera.")
+        parts.append(NO_TEXT)
+    parts += [_world(plan), PHOTO, ADULTS]
+    if lessons:
+        parts.append("Also follow: " + " ".join(lessons))
+    return " ".join(parts)

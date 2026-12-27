@@ -376,7 +376,7 @@ def test_lessons_apply_to_their_style_and_scene(client):
 
 def test_registry_and_secrets(client, monkeypatch):
     assert {n: s.active for n, s in STYLES.items()} == {"pov_text_only": False, "single_take": True, "story_gift": True,
-                                                       "strap_swap_asmr": False, "unboxing": False}
+                                                       "strap_swap_asmr": False, "ugc_story": True, "unboxing": False}
     assert [b["id"] for b in bots.ALL[E].bots()][:3] == ["manager", "videos", "story_gift"]
     monkeypatch.setenv("SOME_KEY", "from-env")
     monkeypatch.setenv("SECRET_MANAGER_PROJECT", "")

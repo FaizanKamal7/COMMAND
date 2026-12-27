@@ -1,4 +1,4 @@
-"""The real straps (products.yaml) and the cast library (the same people in every scene).
+"""The real products (products.yaml) and the cast library (the same people in every scene).
 
 products.yaml lives on the data volume, data/files/engraving/catalog/products.yaml, so it survives updates of the
 code; the Catalog page edits it. Product photos are in catalog/<product id>/. Casts are in the database."""
@@ -10,9 +10,25 @@ import yaml
 
 EXAMPLE = Path(__file__).parent / "products.example.yaml"
 ID = re.compile(r"^[a-z0-9_]{2,40}$")
-PHOTO_KINDS = ("outer", "inner", "buckle", "worn")
+PHOTO_KINDS = ("outer", "inner", "buckle", "worn", "engraving")
 TEXT_FIELDS = ("name", "fit", "colour", "leather", "buckle", "stitching", "inner_side")
 FLAGS = ("fits_most_watches", "apple_watch")
+MORE_TEXT = ("engrave_surface", "engrave_look", "handling")
+
+# word: what the voiceover calls the product. need: the texts that must be filled in ("leather" is the material).
+STRAP = "strap"
+CATEGORIES = {
+    STRAP: {"label": "Watch strap", "word": "Armband", "english": "watch strap", "need": TEXT_FIELDS},
+    "wallet": {"label": "Wallet", "word": "Geldbörse", "english": "wallet"},
+    "key_fob": {"label": "Key fob", "word": "Schlüsselanhänger", "english": "key fob"},
+    "pet_collar": {"label": "Pet collar", "word": "Halsband", "english": "pet collar"},
+    "tumbler": {"label": "Tumbler", "word": "Becher", "english": "tumbler"},
+    "other": {"label": "Other", "word": "", "english": "product"},
+}
+OTHER_NEED = ("name", "colour", "leather", *MORE_TEXT)
+# A strap that was saved before these fields existed gets the values every Stilvan strap has.
+STRAP_DEFAULTS = {"engrave_surface": "inner, skin-facing side of the strap", "engrave_look": "burned in, dark brown on light tan leather",
+                  "handling": "lies flat on a table or is held flat between two fingers"}
 
 # Who is in a cast. The giver tells the story; the receiver wears the watch and reacts.
 CAST_KINDS = {
@@ -45,7 +61,13 @@ def products(base: Path) -> list[dict]:
 
 
 def normal(p: dict) -> dict:
-    out = {"id": str(p["id"]), "example": bool(p.get("example")), **{k: str(p.get(k) or "").strip() for k in TEXT_FIELDS},
+    category = p.get("category") if p.get("category") in CATEGORIES else STRAP
+    size = p.get("size_mm")
+    size = [x for x in size if isinstance(x, (int, float)) and x > 0] if isinstance(size, list) else []
+    out = {"id": str(p["id"]), "example": bool(p.get("example")), "category": category,
+           **{k: str(p.get(k) or "").strip() for k in TEXT_FIELDS},
+           **{k: str(p.get(k) or (STRAP_DEFAULTS[k] if category == STRAP else "")).strip() for k in MORE_TEXT},
+           "size_mm": size if len(size) == 3 else [], "custom_allowed": p.get("custom_allowed") is not False,
            **{k: bool(p.get(k)) for k in FLAGS}, "engraving_max_chars": int(p.get("engraving_max_chars") or 28),
            "engraving_lines": int(p.get("engraving_lines") or 2), "photos": []}
     for i, ph in enumerate(p.get("photos") or []):
@@ -60,7 +82,12 @@ def problems(p: dict) -> list[str]:
     out = []
     if not ID.match(p["id"]):
         out.append("The id may only use a-z, 0-9 and _, 2 to 40 characters.")
-    out += [f"Fill in: {k.replace('_', ' ')}." for k in TEXT_FIELDS if not p[k]]
+    strap = p["category"] == STRAP
+    out += [f"Fill in: {'material' if k == 'leather' else k.replace('_', ' ')}." for k in CATEGORIES[p["category"]].get("need", OTHER_NEED) if not p[k]]
+    if not strap and not p["size_mm"]:
+        out.append("Fill in the size: length, width and height in millimetres.")
+    if not strap and (p["apple_watch"] or p["fits_most_watches"]):
+        out.append("Only watch straps can fit a watch. Switch off both watch options.")
     if p["apple_watch"] and p["fits_most_watches"]:
         out.append("An Apple Watch strap does not fit almost any watch. Switch off one of the two.")
     if not 1 <= p["engraving_lines"] <= 3 or not 5 <= p["engraving_max_chars"] <= 60:
@@ -86,16 +113,21 @@ def photo_paths(base: Path, p: dict, limit: int | None = None) -> list[Path]:
     return [x for x in paths if x.is_file()][:limit]
 
 
-def usable(base: Path, live: bool = False) -> list[dict]:
-    """Products a video may show: those with at least two photos, so the picture model copies the real strap.
-    In dry run, products without photos count too if there is nothing else, so it works on a fresh install."""
-    items = products(base)
+def usable(base: Path, live: bool = False, categories: tuple[str, ...] | None = None) -> list[dict]:
+    """Products a video may show: those with at least two photos, so the picture model copies the real product.
+    In dry run, products without photos count too if there is nothing else, so it works on a fresh install.
+    categories: only these kinds of product; None = all."""
+    items = [p for p in products(base) if categories is None or p["category"] in categories]
     with_photos = [p for p in items if len(photo_paths(base, p)) >= 2]
     return with_photos if live else (with_photos or items)
 
 
 def describe(p: dict) -> str:
     """The product facts in English, for image prompts and for the idea model."""
+    if p.get("category", STRAP) != STRAP:
+        size = " x ".join(f"{x:g}" for x in p["size_mm"])
+        return (f"{p['colour']} {p['leather']} {CATEGORIES[p['category']]['english']}, {size} mm; engraving on the "
+                f"{p['engrave_surface']}: {p['engrave_look']}; {p['handling']}")
     fit = "an Apple Watch (rectangular smartwatch case, no logo visible)" if p["apple_watch"] else f"watches with {p['fit']} lugs"
     return (f"{p['colour']} {p['leather']} watch strap for {fit}, {p['stitching']} stitching, {p['buckle']}; "
             f"inner side: {p['inner_side']}")

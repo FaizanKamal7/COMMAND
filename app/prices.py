@@ -162,7 +162,8 @@ def quote(m: dict, needed: float, resolution: str, audio: bool = False) -> dict:
     short = seconds < needed - 1e-6
     return {"id": m["id"], "name": m["name"], "seconds": seconds, "resolution": res, "per_second": round(per_second, 5),
             "cost": round(cost, 5), "short": short, "missing_key": missing_key(m),
-            "label": f"${cost:.2f} ({seconds} s paid) {m['name']}, {res}, ${per_second:.3f}/s" + (", too short for this clip" if short else "")}
+            "label": f"${cost:.2f} ({seconds} s paid) {m['name']}, {res}, ${per_second:.3f}/s" + (", too short for this clip" if short else "")
+            + "".join(f" - {text}" for start, text in config.VIDEO_WARNINGS.items() if m["id"].startswith(start))}
 
 
 def options(needed: float, resolution: str, audio: bool = False) -> list[dict]:

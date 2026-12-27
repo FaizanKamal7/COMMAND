@@ -66,8 +66,11 @@ MIGRATIONS = [
              status TEXT NOT NULL DEFAULT 'open', created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)""",
         "CREATE TABLE comparisons (id INTEGER PRIMARY KEY AUTOINCREMENT, data TEXT NOT NULL, created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
     ],
+    [  # 3: styles with several story templates (ugc_story)
+        "ALTER TABLE videos ADD COLUMN template TEXT NOT NULL DEFAULT ''",
+    ],
 ]
-VARIANT_KEYS = ("angle", "hook_type", "engraving_tone", "occasion", "cast_id", "product_id")
+VARIANT_KEYS = ("template", "angle", "hook_type", "engraving_tone", "occasion", "cast_id", "product_id")
 STATS_KEYS = ("views", "avg_watch_pct", "likes", "comments", "shares", "saves")
 MONTH = "strftime('%Y-%m',created,'localtime')=strftime('%Y-%m','now','localtime')"
 

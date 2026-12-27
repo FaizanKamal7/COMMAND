@@ -84,6 +84,7 @@ def test_prices_per_second_per_token_and_per_picture(client):
     assert by_id(4, "1080p")["google/veo-3.1-lite"]["cost"] == pytest.approx(0.20)
     assert o["google/gemini-omni-1.2-flash"]["cost"] == pytest.approx(o["gemini/" + config.VIDEO_MODEL]["cost"], abs=1e-3)
     assert [x["cost"] for x in prices.options(4, "720p")] == sorted(x["cost"] for x in prices.options(4, "720p"))
+    assert {i for i, x in o.items() if x["label"].endswith("may refuse pictures of people")} == {i for i in o if "seedance" in i} != set()
     assert o["google/veo-3.1-lite"]["label"] == "$0.12 (4 s paid) Veo 3.1 Lite, 720p, $0.030/s"
 
 
@@ -380,7 +381,7 @@ def test_test_key_button(client, monkeypatch):
         assert "works" in post(client, f"keys/{name}/test", {})["message"]
         monkeypatch.setattr(config, name, "bad-key-1234")
         assert "does not accept" in post(client, f"keys/{name}/test", {}, 409)["detail"]
-    assert {h for _, h in seen} == {"openrouter.ai", "api.fal.ai", "api.acemusic.ai"} and {m for m, _ in seen} == {"GET"}
+    assert {h for _, h in seen} == {"openrouter.ai", "api.fal.ai"} and {m for m, _ in seen} == {"GET"}
 
 
 # ---- room sound ----

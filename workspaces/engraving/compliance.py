@@ -13,6 +13,9 @@ PRICE = re.compile(r"(\d+([.,]\d+)?\s*(€|euro|eur\b))|(€\s*\d)|\b\d+\s*%|\b(
 SUPERLATIVE = re.compile(r"\b(best\w*|perfekt\w*|hochwertigst\w*|einzigartig\w*|unvergleichlich\w*|weltbest\w*|"
                          r"premium\w*)\s+(armband|armbänder|uhrenarmband|leder|qualität|produkt|verarbeitung)\b|nummer\s*(1|eins)|"
                          r"\btestsieger\b", re.I)
+SUPERLATIVE_OTHER = re.compile(r"\b(best\w*|perfekt\w*|hochwertigst\w*|einzigartig\w*|unvergleichlich\w*|premium\w*)\s+"
+                               r"(geldbörse|geldbeutel|portemonnaie|brieftasche|schlüsselanhänger|anhänger|halsband|becher|tumbler|"
+                               r"edelstahl\w*)\b", re.I)
 CLAIMS = re.compile(r"\b(kunden|kundin|kundinnen|bewertung\w*|rezension\w*|sterne\w*|testimonial|tausende|"
                     r"alle lieben)\b|★|⭐", re.I)
 BRANDS = ["rolex", "omega", "casio", "seiko", "swatch", "fossil", "tissot", "garmin", "samsung", "fitbit", "cartier", "tag heuer",
@@ -42,6 +45,37 @@ def viewer_texts(idea: dict) -> dict[str, str]:
     for s in idea.get("scenes", []):
         out[f"{s.get('id')} voiceover"] = s.get("vo", "")
     return out
+
+
+def text_problems(texts: dict[str, str], product: dict | None) -> tuple[list[str], list[str]]:
+    """What viewers may see and hear, for every style. texts: where it is -> German text. Returns (errors, warnings)."""
+    errors, warnings, strap = [], [], not product or product.get("category", "strap") == "strap"
+    apple = bool(product and product.get("apple_watch"))
+    for where, text in texts.items():
+        low_text = text.lower()
+        if PRICE.search(text):
+            errors.append(f"{where}: no prices, discounts or delivery promises.")
+        if "voiceover" in where and "!" in text:
+            errors.append(f"{where}: no exclamation marks.")
+        if SUPERLATIVE.search(text) or (not strap and SUPERLATIVE_OTHER.search(text)):
+            errors.append(f"{where}: no superlatives about the product.")
+        if CLAIMS.search(text):
+            errors.append(f"{where}: no customers, reviews, ratings or stars.")
+        if SEXUAL.search(text):
+            errors.append(f"{where}: cheeky is fine, sexual is not.")
+        for brand in BRANDS:
+            if re.search(rf"\b{re.escape(brand)}\b", low_text):
+                errors.append(f'{where}: no third-party brand names ("{brand}").')
+        if "apple" in low_text:
+            ok = apple and all(m.start() >= 12 and low_text[m.start() - 12:m.start()] == "passend für "
+                               for m in re.finditer(r"apple", low_text))
+            if not ok:
+                errors.append(f'{where}: Apple only as "passend für Apple Watch", and only for Apple Watch straps.')
+        if re.search(r"fast jede[rn]? uhr", low_text) and not (product and product.get("fits_most_watches")):
+            errors.append(f'{where}: "für fast jede Uhr" is not true for this product.')
+        if strap and re.search(r"\b(strap|uhrband|band)\b", low_text) and "armband" not in low_text:
+            warnings.append(f'{where}: call the strap "Armband".')
+    return errors, warnings
 
 
 def check(idea: dict, spec: dict, product: dict | None, variant: dict, recent: list[dict]) -> tuple[list[str], list[str], dict]:
@@ -98,31 +132,9 @@ def check(idea: dict, spec: dict, product: dict | None, variant: dict, recent: l
             errors.append(f"{sid} is a clip and needs a motion text.")
 
     # what viewers see and hear
-    apple = bool(product and product.get("apple_watch"))
-    for where, text in viewer_texts(idea).items():
-        low_text = text.lower()
-        if PRICE.search(text):
-            errors.append(f"{where}: no prices, discounts or delivery promises.")
-        if "voiceover" in where and "!" in text:
-            errors.append(f"{where}: no exclamation marks.")
-        if SUPERLATIVE.search(text):
-            errors.append(f"{where}: no superlatives about the product.")
-        if CLAIMS.search(text):
-            errors.append(f"{where}: no customers, reviews, ratings or stars.")
-        if SEXUAL.search(text):
-            errors.append(f"{where}: cheeky is fine, sexual is not.")
-        for brand in BRANDS:
-            if re.search(rf"\b{re.escape(brand)}\b", low_text):
-                errors.append(f'{where}: no third-party brand names ("{brand}").')
-        if "apple" in low_text:
-            ok = apple and all(m.start() >= 12 and low_text[m.start() - 12:m.start()] == "passend für "
-                               for m in re.finditer(r"apple", low_text))
-            if not ok:
-                errors.append(f'{where}: Apple only as "passend für Apple Watch", and only for Apple Watch straps.')
-        if re.search(r"fast jede[rn]? uhr", low_text) and not (product and product.get("fits_most_watches")):
-            errors.append(f'{where}: "für fast jede Uhr" is not true for this product.')
-        if re.search(r"\b(strap|uhrband|band)\b", low_text) and "armband" not in low_text:
-            warnings.append(f'{where}: call the strap "Armband".')
+    more = text_problems(viewer_texts(idea), product)
+    errors += more[0]
+    warnings += more[1]
     for sid, s in scenes.items():
         for brand in [*BRANDS, "apple"]:
             if re.search(rf"\b{re.escape(brand)}\b", s.get("image_prompt", "").lower()):

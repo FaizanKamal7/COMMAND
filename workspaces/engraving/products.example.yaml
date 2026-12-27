@@ -1,6 +1,6 @@
 # Stilvan product catalog. The app copies this file to data/files/engraving/catalog/products.yaml at the first start;
-# from then on you edit it on the Catalog page. These three entries are EXAMPLES: replace them with your real straps
-# and add 2-4 real photos to each (outer side, inner side, buckle close-up).
+# from then on you edit it on the Catalog page. These entries are EXAMPLES: replace them with your real products
+# and add 2-4 real photos to each (outer side, inner side or engraving, buckle close-up).
 #
 # fits_most_watches: true only if the strap really fits almost any watch with that lug width. Only then may the
 #                    voiceover say "passt an fast jede Uhr".
@@ -45,5 +45,35 @@
   stitching: tone-in-tone brown
   inner_side: light natural tan leather; the engraving is burned in, dark brown
   engraving_max_chars: 28
+  engraving_lines: 2
+  photos: []
+# Other products: category is wallet, key_fob, pet_collar, tumbler or other. They need size_mm (length, width, height),
+# engrave_surface, engrave_look and handling; "leather" is the material. Straps may leave these out.
+- id: stilvan_wallet_cognac
+  example: true
+  category: wallet
+  name: Geldbörse Cognac
+  colour: warm cognac brown
+  leather: smooth full-grain cowhide
+  size_mm: [110, 90, 15]
+  engrave_surface: lower right corner of the front
+  engrave_look: burned in, dark brown on cognac leather
+  handling: fits in one palm, held between thumb and fingers; lies flat on a table
+  custom_allowed: true
+  engraving_max_chars: 24
+  engraving_lines: 2
+  photos: []
+- id: stilvan_tumbler_black
+  example: true
+  category: tumbler
+  name: Becher Schwarz
+  colour: matte black
+  leather: powder-coated stainless steel
+  size_mm: [90, 90, 260]
+  engrave_surface: middle of the front
+  engrave_look: powder coat removed, bright steel shows
+  handling: held with one hand around the middle; stands upright on a flat surface, lid closed
+  custom_allowed: true
+  engraving_max_chars: 20
   engraving_lines: 2
   photos: []

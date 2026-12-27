@@ -1,0 +1,243 @@
+{
+ "written_for": "wallet",
+ "template": "maker_process",
+ "title": "Vom Leder zum Einzelstück",
+ "angle": "maker",
+ "hook_type": "bold_statement",
+ "engraving_tone": "funny",
+ "occasion": "none",
+ "cast_id": "cast_couple_30s_01",
+ "product_id": "stilvan_wallet_cognac",
+ "engraving": {
+  "line1": "Nicht verlieren.",
+  "line2": "Bitte."
+ },
+ "bible": {
+  "world": {
+   "season": "winter",
+   "grade": "warm, natural, slightly muted colours",
+   "camera": "35 mm phone camera, natural light, slight grain, realistic skin"
+  },
+  "cast": [
+   {
+    "role": "giver",
+    "looks": {
+     "street_day": "dark wool coat, grey scarf"
+    }
+   }
+  ],
+  "locations": [
+   {
+    "id": "workbench",
+    "prompt": "A tidy workbench with a dark cutting mat.",
+    "light": "one bright work lamp from the left",
+    "time": "day"
+   },
+   {
+    "id": "street_day",
+    "prompt": "A quiet old town street with cobblestones, no signs.",
+    "light": "soft overcast daylight",
+    "time": "day"
+   }
+  ],
+  "props": [
+   {
+    "id": "item",
+    "description": "the product",
+    "states": [
+     "blank",
+     "engraved"
+    ]
+   }
+  ]
+ },
+ "hook_words": [
+  {
+   "text": "Die gibt es",
+   "weight": "small"
+  },
+  {
+   "text": "genau",
+   "weight": "italic"
+  },
+  {
+   "text": "einmal",
+   "weight": "big"
+  }
+ ],
+ "beats": [
+  {
+   "id": "B1",
+   "role": "hook",
+   "vo": "So sieht eine Geldbörse aus, die es genau einmal gibt.",
+   "shots": [
+    {
+     "id": "B1a",
+     "source": "real_photo",
+     "location": "workbench",
+     "people": [],
+     "props": [],
+     "product_visible": "hero",
+     "image_prompt": "The finished, engraved piece on the workbench, warm light from the left.",
+     "weight": 1.0
+    }
+   ]
+  },
+  {
+   "id": "B2",
+   "role": "blank",
+   "vo": "Vor zehn Minuten war hier noch gar nichts drauf.",
+   "shots": [
+    {
+     "id": "B2a",
+     "source": "real_photo",
+     "location": "workbench",
+     "people": [],
+     "props": [
+      {
+       "id": "item",
+       "state": "blank"
+      }
+     ],
+     "product_visible": "hero",
+     "image_prompt": "The same piece without an engraving, seen from above.",
+     "weight": 1.0
+    }
+   ]
+  },
+  {
+   "id": "B3",
+   "role": "laser",
+   "vo": "Dann kommt der Laser. Ganz langsam, Buchstabe für Buchstabe, direkt ins Leder.",
+   "shots": [
+    {
+     "id": "B3a",
+     "source": "real_clip",
+     "location": "workbench",
+     "people": [],
+     "props": [
+      {
+       "id": "item",
+       "state": "blank"
+      }
+     ],
+     "product_visible": "hero",
+     "image_prompt": "The laser engraves the first letters, seen from above.",
+     "sfx": "laser_hum",
+     "weight": 1.4
+    },
+    {
+     "id": "B3b",
+     "source": "real_clip",
+     "location": "workbench",
+     "people": [],
+     "props": [
+      {
+       "id": "item",
+       "state": "engraved"
+      }
+     ],
+     "product_visible": "hero",
+     "image_prompt": "Close-up from the side: the last letters appear on the leather.",
+     "shows_change": [
+      "item"
+     ],
+     "sfx": "laser_hum",
+     "weight": 1.0
+    }
+   ]
+  },
+  {
+   "id": "B4",
+   "role": "finishing",
+   "vo": "Kurz sauber machen, nochmal genau hinschauen.",
+   "shots": [
+    {
+     "id": "B4a",
+     "source": "real_clip",
+     "location": "workbench",
+     "people": [],
+     "props": [
+      {
+       "id": "item",
+       "state": "engraved"
+      }
+     ],
+     "product_visible": "hero",
+     "image_prompt": "A hand cleans the engraving with a soft cloth.",
+     "weight": 1.0
+    }
+   ]
+  },
+  {
+   "id": "B5",
+   "role": "engraving",
+   "vo": "Und dann steht es da: Nicht verlieren. Bitte.",
+   "shots": [
+    {
+     "id": "B5a",
+     "source": "ai_still",
+     "location": "workbench",
+     "people": [],
+     "props": [
+      {
+       "id": "item",
+       "state": "engraved"
+      }
+     ],
+     "product_visible": "hero",
+     "image_prompt": "Macro close-up of the product lying flat on the workbench. Burned into the leather in small, clean letters, two lines, reading exactly: \"Nicht verlieren.\" / \"Bitte.\" The text is sharp and upright.",
+     "zoom": "in",
+     "weight": 1.0
+    }
+   ]
+  },
+  {
+   "id": "B6",
+   "role": "result",
+   "vo": "Ab heute ist sie jeden Tag mit mir unterwegs.",
+   "shots": [
+    {
+     "id": "B6a",
+     "source": "ai_clip",
+     "location": "street_day",
+     "people": [
+      {
+       "role": "giver",
+       "look": "street_day"
+      }
+     ],
+     "props": [
+      {
+       "id": "item",
+       "state": "engraved"
+      }
+     ],
+     "product_visible": "small",
+     "image_prompt": "The gift-giver stands in a quiet street and holds the closed wallet in her right hand at waist height. It fits in her palm.",
+     "motion": "She looks down at the wallet, then looks up and smiles. Gentle handheld sway.",
+     "weight": 1.0
+    }
+   ]
+  }
+ ],
+ "missing_footage": [
+  {
+   "what": "Top view of the laser engraving the first letters on the cognac wallet",
+   "seconds": 8,
+   "for_shot": "B3a"
+  },
+  {
+   "what": "Close-up from the side while the last letters appear",
+   "seconds": 6,
+   "for_shot": "B3b"
+  }
+ ],
+ "end_card": {
+  "slogan": "Graviert, nur für dich.",
+  "show_search_bar": true,
+  "snow": false
+ },
+ "music_mood": "cosy",
+ "caption": "Was würdest du gravieren lassen? #handwerk #gravur #leder"
+}

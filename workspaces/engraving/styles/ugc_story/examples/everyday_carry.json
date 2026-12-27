@@ -1,0 +1,291 @@
+{
+ "written_for": "tumbler",
+ "template": "everyday_carry",
+ "title": "Finger weg",
+ "angle": "self_treat",
+ "hook_type": "question",
+ "engraving_tone": "funny",
+ "occasion": "none",
+ "cast_id": "cast_couple_30s_01",
+ "product_id": "stilvan_tumbler_black",
+ "engraving": {
+  "line1": "Finger weg.",
+  "line2": "Das ist meiner."
+ },
+ "bible": {
+  "world": {
+   "season": "early spring",
+   "grade": "warm, natural, slightly muted colours",
+   "camera": "35 mm phone camera, natural light, slight grain, realistic skin"
+  },
+  "cast": [
+   {
+    "role": "giver",
+    "looks": {
+     "kitchen_morning": "oversized white shirt, hair in a loose bun",
+     "office_day": "dark green blouse, black trousers",
+     "car_morning": "beige wool coat",
+     "gym_evening": "grey sports hoodie"
+    }
+   }
+  ],
+  "locations": [
+   {
+    "id": "kitchen_morning",
+    "prompt": "A small kitchen with white tiles and a wooden counter.",
+    "light": "window light from the left",
+    "time": "early morning"
+   },
+   {
+    "id": "office_day",
+    "prompt": "A bright shared office with a white desk, a closed notebook and a plant.",
+    "light": "large window on the right",
+    "time": "day"
+   },
+   {
+    "id": "car_morning",
+    "prompt": "The front of a parked car, clean dashboard and empty cup holder.",
+    "light": "soft light through the windscreen",
+    "time": "morning"
+   },
+   {
+    "id": "gym_evening",
+    "prompt": "A wooden bench in a simple changing room.",
+    "light": "ceiling light from above",
+    "time": "evening"
+   },
+   {
+    "id": "wood_table",
+    "prompt": "A dark walnut table top, nothing else on it.",
+    "light": "low warm side light from the right",
+    "time": "afternoon"
+   }
+  ],
+  "props": [
+   {
+    "id": "tumbler_lid",
+    "description": "the tumbler's lid",
+    "states": [
+     "closed"
+    ]
+   }
+  ]
+ },
+ "hook_words": [
+  {
+   "text": "Mein",
+   "weight": "small"
+  },
+  {
+   "text": "Lieblingsbecher",
+   "weight": "big"
+  },
+  {
+   "text": "hat jetzt",
+   "weight": "small"
+  },
+  {
+   "text": "einen",
+   "weight": "italic"
+  },
+  {
+   "text": "Namen",
+   "weight": "big"
+  }
+ ],
+ "beats": [
+  {
+   "id": "B1",
+   "role": "hook",
+   "vo": "Mein Lieblingsbecher hat jetzt einen Namen. Und zwar meinen.",
+   "shots": [
+    {
+     "id": "B1a",
+     "source": "ai_still",
+     "location": "kitchen_morning",
+     "people": [
+      {
+       "role": "giver",
+       "look": "kitchen_morning"
+      }
+     ],
+     "props": [
+      {
+       "id": "tumbler_lid",
+       "state": "closed"
+      }
+     ],
+     "product_visible": "small",
+     "image_prompt": "The gift-giver leans against the kitchen counter and holds the closed tumbler with her right hand around the middle, at chest height. She looks into the camera and grins.",
+     "weight": 1.0
+    }
+   ]
+  },
+  {
+   "id": "B2",
+   "role": "morning",
+   "vo": "Im Büro hat früher ständig jemand meinen Becher genommen.",
+   "shots": [
+    {
+     "id": "B2a",
+     "source": "ai_still",
+     "location": "kitchen_morning",
+     "people": [
+      {
+       "role": "giver",
+       "look": "kitchen_morning"
+      }
+     ],
+     "props": [
+      {
+       "id": "tumbler_lid",
+       "state": "closed"
+      }
+     ],
+     "product_visible": "small",
+     "image_prompt": "The closed tumbler stands upright on the wooden counter. The gift-giver stands behind it, slightly out of focus, and looks at it.",
+     "weight": 1.0
+    },
+    {
+     "id": "B2b",
+     "source": "ai_still",
+     "location": "office_day",
+     "people": [
+      {
+       "role": "giver",
+       "look": "office_day"
+      }
+     ],
+     "props": [],
+     "product_visible": "none",
+     "image_prompt": "An empty spot on the white office desk next to a closed notebook. The gift-giver sits behind it and looks around with raised eyebrows.",
+     "weight": 1.0
+    }
+   ]
+  },
+  {
+   "id": "B3",
+   "role": "use_1",
+   "vo": "Auf dem Schreibtisch traut sich jetzt keiner mehr ran.",
+   "shots": [
+    {
+     "id": "B3a",
+     "source": "ai_clip",
+     "location": "office_day",
+     "people": [
+      {
+       "role": "giver",
+       "look": "office_day"
+      }
+     ],
+     "props": [
+      {
+       "id": "tumbler_lid",
+       "state": "closed"
+      }
+     ],
+     "product_visible": "small",
+     "image_prompt": "The gift-giver sits at the desk, her right hand around the middle of the closed tumbler, which stands on the desk.",
+     "motion": "She slowly lifts the tumbler a little and smiles at the camera. Slow push-in.",
+     "weight": 1.0
+    }
+   ]
+  },
+  {
+   "id": "B4",
+   "role": "use_2",
+   "vo": "Im Auto steht er neben mir und bleibt auch da.",
+   "shots": [
+    {
+     "id": "B4a",
+     "source": "ai_still",
+     "location": "car_morning",
+     "people": [
+      {
+       "role": "giver",
+       "look": "car_morning"
+      }
+     ],
+     "props": [
+      {
+       "id": "tumbler_lid",
+       "state": "closed"
+      }
+     ],
+     "product_visible": "small",
+     "image_prompt": "The closed tumbler stands upright in the cup holder. The gift-giver sits in the driver's seat of the parked car and looks at it.",
+     "weight": 1.0
+    }
+   ]
+  },
+  {
+   "id": "B5",
+   "role": "use_3",
+   "vo": "Und abends kommt er einfach mit zum Sport.",
+   "shots": [
+    {
+     "id": "B5a",
+     "source": "ai_still",
+     "location": "gym_evening",
+     "people": [
+      {
+       "role": "giver",
+       "look": "gym_evening"
+      }
+     ],
+     "props": [
+      {
+       "id": "tumbler_lid",
+       "state": "closed"
+      }
+     ],
+     "product_visible": "small",
+     "image_prompt": "The gift-giver sits on the bench next to a sports bag. The closed tumbler stands upright on the bench beside her.",
+     "weight": 1.0
+    }
+   ]
+  },
+  {
+   "id": "B6",
+   "role": "engraving",
+   "vo": "Weil vorne drauf steht: Finger weg. Das ist meiner.",
+   "shots": [
+    {
+     "id": "B6a",
+     "source": "ai_still",
+     "location": "wood_table",
+     "people": [],
+     "props": [],
+     "product_visible": "hero",
+     "image_prompt": "Close-up of the front of the tumbler standing upright on dark wood. Engraved in the middle of the front in clean bright steel letters, two lines, reading exactly: \"Finger weg.\" / \"Das ist meiner.\" The text is sharp and upright.",
+     "zoom": "in",
+     "weight": 1.0
+    },
+    {
+     "id": "B6b",
+     "source": "real_photo",
+     "location": "wood_table",
+     "people": [],
+     "props": [],
+     "product_visible": "hero",
+     "image_prompt": "The whole tumbler on dark wood, engraving to the front.",
+     "weight": 0.7
+    }
+   ]
+  }
+ ],
+ "missing_footage": [
+  {
+   "what": "The engraved tumbler standing on dark wood, engraving to the front, warm light from the side",
+   "seconds": 2,
+   "for_shot": "B6b"
+  }
+ ],
+ "end_card": {
+  "slogan": "Dein Text. Nur für dich.",
+  "show_search_bar": true,
+  "snow": false
+ },
+ "music_mood": "funny",
+ "caption": "Was würde auf deinem stehen? #becher #gravur #büroalltag"
+}

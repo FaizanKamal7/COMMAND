@@ -43,7 +43,7 @@ def sound(data):
     return {"choices": [{"delta": {"audio": {"data": data}}}]}
 
 
-def make(provider=mp.DEFAULT, **kw):
+def make(provider=mp.FREE, **kw):
     return asyncio.run(mp.generate(provider, "warm", 90, **kw))
 
 
@@ -59,7 +59,7 @@ def test_prompts_are_instrumental_and_fixed():
         music.prompt("like a famous band", 90)
 
 
-def test_free_lyria_is_the_default_and_capped_at_zero(live, monkeypatch, wav):
+def test_free_lyria_is_capped_at_zero(live, monkeypatch, wav):
     text = base64.b64encode(wav).decode()
     seen = serve(monkeypatch, lambda r: sse(sound(text[:1001]), sound(text[1001:]), {"choices": [], "usage": {"cost": 0}}))
     made = make()

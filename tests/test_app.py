@@ -16,7 +16,7 @@ E = "engraving"
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     for key, value in dict(DATA=tmp_path, STEP_DELAY=0, CLAUDE_API_KEY="", ANTHROPIC_API_KEY="", GEMINI_API_KEY="", APP_PASSWORD="",
-                           OPENROUTER_API_KEY="", FAL_KEY="", ACE_MUSIC_API_KEY="", VIDEO_POLL=0).items():
+                           OPENROUTER_API_KEY="", FAL_KEY="", VIDEO_POLL=0).items():
         monkeypatch.setattr(config, key, value)
 
     async def no_prices():

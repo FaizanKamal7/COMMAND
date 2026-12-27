@@ -33,8 +33,8 @@ def upload(c, code=200, model=music.ACE_STEP, mood="funny", data=None):
 def test_music_page(client, monkeypatch):
     monkeypatch.setattr(config, "DRY_RUN", True)
     p = page(client)
-    assert p["default"] == "openrouter-lyria-free" and not p["allow_paid"] and [x["id"] for x in p["providers"]] == ["openrouter-lyria-free"]
-    t = post(client, f"ws/{E}/music/generate", {"provider": mp.DEFAULT, "mood": "warm", "bpm": 90})
+    assert p["default"] == "upload" and not p["allow_paid"] and [x["id"] for x in p["providers"]] == ["openrouter-lyria-free"]
+    t = post(client, f"ws/{E}/music/generate", {"provider": mp.FREE, "mood": "warm", "bpm": 90})
     assert t["provider"] == music.DRY and not t["kept"] and t["cost"] == 0
     assert client.get(f"/api/ws/{E}/files/{t['file']}").status_code == 200
     assert client.get(f"/api/ws/{E}/files/music/{t['id']}/music.yaml").status_code == 404
@@ -65,7 +65,7 @@ def test_paid_music_is_off_then_booked_and_guarded(client, monkeypatch):
     post(client, f"ws/{E}/music/generate", paid, 409)
     assert len(seen) == 1
     serve(monkeypatch, lambda r: httpx.Response(404, json={"error": {"code": 404, "message": "This model is unavailable for free."}}))
-    r = client.post(f"/api/ws/{E}/music/generate", json={"provider": mp.DEFAULT, "mood": "warm", "bpm": 90}, headers=H)
+    r = client.post(f"/api/ws/{E}/music/generate", json={"provider": mp.FREE, "mood": "warm", "bpm": 90}, headers=H)
     assert r.status_code == 409 and "unavailable for free" in r.json()["detail"]
 
 

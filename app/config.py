@@ -26,11 +26,10 @@ OPENROUTER_MODEL = os.getenv("OPENROUTER_MODEL") or "anthropic/claude-sonnet-5.5
 ANTHROPIC_API_KEY = secret("ANTHROPIC_API_KEY")
 CLAUDE_MODEL = os.getenv("CLAUDE_MODEL") or "claude-sonnet-5-5"
 GEMINI_API_KEY = secret("GEMINI_API_KEY")
-# These three can also be typed on the Settings page (keys.py). A key saved there wins and works without a restart,
+# These two can also be typed on the Settings page (keys.py). A key saved there wins and works without a restart,
 # so always read them as config.NAME at the moment of the call.
 OPENROUTER_API_KEY = secret("OPENROUTER_API_KEY")
 FAL_KEY = secret("FAL_KEY")
-ACE_MUSIC_API_KEY = secret("ACE_MUSIC_API_KEY")
 GEMINI_TEXT_MODEL = os.getenv("GEMINI_TEXT_MODEL") or "gemini-3.8-flash"
 # Which AI writes the texts first: "claude" or "gemini". The other one is the backup if the first one fails.
 TEXT_AI = (os.getenv("TEXT_AI") or "claude").strip().lower()
@@ -124,6 +123,9 @@ VIDEO_MODELS = {
         "cents_per_image_input": "1", "cents_per_video_output_second_480p": "2", "cents_per_video_output_second_720p": "3",
         "cents_per_video_output_second_1080p": "14"}),
 }
+# Shown next to every model whose id starts like this. Live test on 27 December 2026: Seedance 2.0 Fast refused a picture of a
+# man that Gemini had made ("may contain real person"). The other Seedance models were not tested.
+VIDEO_WARNINGS = {"bytedance/seedance": "may refuse pictures of people"}
 # fal.ai, only offered with FAL_KEY. fal's own pages name two prices for 1080p ($0.04 and $0.06); this is the higher one.
 FAL_MODEL = "fal-ai/ltx-2.3/image-to-video/fast"
 FAL_PRICES = {"1080p": 0.06, "1440p": 0.12, "2160p": 0.24}  # per second

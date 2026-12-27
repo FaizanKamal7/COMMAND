@@ -1,0 +1,345 @@
+{
+ "written_for": "strap",
+ "template": "gift_story",
+ "title": "Festgeschnallt fürs Leben",
+ "angle": "partner_funny",
+ "hook_type": "question",
+ "engraving_tone": "funny",
+ "occasion": "none",
+ "cast_id": "cast_couple_30s_01",
+ "product_id": "stilvan_cognac_20",
+ "engraving": {
+  "line1": "Festgeschnallt fürs Leben.",
+  "line2": "Kein Umtausch."
+ },
+ "bible": {
+  "world": {
+   "season": "autumn",
+   "grade": "warm, natural, slightly muted colours",
+   "camera": "35 mm phone camera, natural light, slight grain, realistic skin"
+  },
+  "cast": [
+   {
+    "role": "giver",
+    "looks": {
+     "kitchen_morning": "cream knit sweater, blue jeans",
+     "sofa_evening": "grey cotton cardigan over a white shirt"
+    }
+   },
+   {
+    "role": "receiver",
+    "looks": {
+     "kitchen_morning": "navy crew-neck sweatshirt",
+     "desk_day": "light blue shirt with rolled-up sleeves"
+    }
+   }
+  ],
+  "locations": [
+   {
+    "id": "sofa_evening",
+    "prompt": "A lived-in living room with a green sofa, a wool blanket and a floor lamp.",
+    "light": "warm lamp light from the right",
+    "time": "evening"
+   },
+   {
+    "id": "desk_day",
+    "prompt": "A small home office with a plain wooden desk and a plant by the window.",
+    "light": "soft daylight from the left",
+    "time": "day"
+   },
+   {
+    "id": "wood_table",
+    "prompt": "A dark walnut table top, nothing else on it.",
+    "light": "low warm side light from the right",
+    "time": "afternoon"
+   },
+   {
+    "id": "kitchen_morning",
+    "prompt": "A bright, simple kitchen with a light oak table and two chairs.",
+    "light": "window light from the left",
+    "time": "morning"
+   }
+  ],
+  "props": [
+   {
+    "id": "gift_box",
+    "description": "small matte black gift box, fits in one hand",
+    "states": [
+     "closed",
+     "open"
+    ]
+   }
+  ]
+ },
+ "hook_words": [
+  {
+   "text": "Du suchst ein",
+   "weight": "small"
+  },
+  {
+   "text": "Geschenk",
+   "weight": "big"
+  },
+  {
+   "text": "für ihn",
+   "weight": "italic"
+  },
+  {
+   "text": "und hast",
+   "weight": "small"
+  },
+  {
+   "text": "keine Idee?",
+   "weight": "big"
+  }
+ ],
+ "beats": [
+  {
+   "id": "B1",
+   "role": "hook",
+   "vo": "Du suchst ein Geschenk für ihn und hast keine Idee? Ging mir genauso.",
+   "shots": [
+    {
+     "id": "B1a",
+     "source": "ai_clip",
+     "location": "sofa_evening",
+     "people": [
+      {
+       "role": "giver",
+       "look": "sofa_evening"
+      }
+     ],
+     "props": [],
+     "product_visible": "none",
+     "image_prompt": "Selfie-style photo of the gift-giver sitting on the sofa, phone held at arm's length. She looks straight into the camera with a small, knowing smile.",
+     "motion": "She looks into the camera, raises her eyebrows a little and smiles. Gentle handheld sway.",
+     "talking": true,
+     "weight": 1.0
+    }
+   ]
+  },
+  {
+   "id": "B2",
+   "role": "problem",
+   "vo": "Er trägt jeden Tag seine Uhr mit einem kaputten Armband.",
+   "shots": [
+    {
+     "id": "B2a",
+     "source": "ai_still",
+     "location": "desk_day",
+     "people": [
+      {
+       "role": "receiver",
+       "look": "desk_day"
+      }
+     ],
+     "props": [],
+     "product_visible": "none",
+     "image_prompt": "The receiver sits at the desk and rests his left forearm on the table. On his left wrist an everyday watch with an old, worn, cracked strap. He looks out of the window.",
+     "weight": 1.2
+    },
+    {
+     "id": "B2b",
+     "source": "ai_still",
+     "location": "desk_day",
+     "people": [
+      {
+       "role": "receiver",
+       "look": "desk_day"
+      }
+     ],
+     "props": [],
+     "product_visible": "none",
+     "image_prompt": "Close view of the receiver's left wrist resting on the desk: the old strap is frayed at the holes and cracked along the edge.",
+     "weight": 1.0
+    }
+   ]
+  },
+  {
+   "id": "B3",
+   "role": "discovery",
+   "vo": "Dann hab ich Stilvan gefunden und eins gravieren lassen.",
+   "shots": [
+    {
+     "id": "B3a",
+     "source": "ai_still",
+     "location": "kitchen_morning",
+     "people": [
+      {
+       "role": "giver",
+       "look": "kitchen_morning"
+      }
+     ],
+     "props": [
+      {
+       "id": "gift_box",
+       "state": "closed"
+      }
+     ],
+     "product_visible": "small",
+     "image_prompt": "The gift-giver sits at the kitchen table and holds the new strap loosely between thumb and two fingers. She looks at it with a grin. The closed small black box stands next to her hand.",
+     "weight": 1.0
+    }
+   ]
+  },
+  {
+   "id": "B4",
+   "role": "detail",
+   "vo": "Echtes Leder, und innen ist Platz für ein kleines Geheimnis.",
+   "shots": [
+    {
+     "id": "B4a",
+     "source": "real_photo",
+     "location": "wood_table",
+     "people": [],
+     "props": [],
+     "product_visible": "hero",
+     "image_prompt": "The strap lies flat on dark wood, seen from above, warm side light on the grain.",
+     "weight": 1.0
+    },
+    {
+     "id": "B4b",
+     "source": "real_photo",
+     "location": "wood_table",
+     "people": [],
+     "props": [],
+     "product_visible": "hero",
+     "image_prompt": "Close-up of the buckle and the stitching.",
+     "weight": 1.0
+    }
+   ]
+  },
+  {
+   "id": "B5",
+   "role": "engraving",
+   "vo": "Da steht jetzt: Festgeschnallt fürs Leben. Kein Umtausch.",
+   "shots": [
+    {
+     "id": "B5a",
+     "source": "ai_still",
+     "location": "wood_table",
+     "people": [],
+     "props": [],
+     "product_visible": "hero",
+     "image_prompt": "Macro close-up of the inner side of the strap lying flat on the dark table. Burned into the leather in small, clean letters, two lines, reading exactly: \"Festgeschnallt fürs Leben.\" / \"Kein Umtausch.\" The text is sharp and upright.",
+     "zoom": "in",
+     "weight": 1.0
+    }
+   ]
+  },
+  {
+   "id": "B6",
+   "role": "gift",
+   "vo": "Am Sonntag hab ich's ihm einfach hingelegt.",
+   "shots": [
+    {
+     "id": "B6a",
+     "source": "ai_still",
+     "location": "kitchen_morning",
+     "people": [
+      {
+       "role": "giver",
+       "look": "kitchen_morning"
+      },
+      {
+       "role": "receiver",
+       "look": "kitchen_morning"
+      }
+     ],
+     "props": [
+      {
+       "id": "gift_box",
+       "state": "closed"
+      }
+     ],
+     "product_visible": "none",
+     "image_prompt": "The receiver and the gift-giver sit at the kitchen table. The closed small black box stands on the table in front of him. She watches him with a grin.",
+     "weight": 1.0
+    }
+   ]
+  },
+  {
+   "id": "B7",
+   "role": "reaction",
+   "vo": "Er hat's gelesen und Tränen gelacht.",
+   "shots": [
+    {
+     "id": "B7a",
+     "source": "ai_clip",
+     "location": "kitchen_morning",
+     "people": [
+      {
+       "role": "receiver",
+       "look": "kitchen_morning"
+      }
+     ],
+     "props": [
+      {
+       "id": "gift_box",
+       "state": "open"
+      }
+     ],
+     "product_visible": "small",
+     "image_prompt": "The receiver sits at the kitchen table and holds the strap still in his right hand at chest height. The open black box stands in front of him. He has just started to laugh.",
+     "motion": "He laughs and looks up, his shoulders shaking slightly. Slow push-in.",
+     "weight": 1.0
+    }
+   ]
+  },
+  {
+   "id": "B8",
+   "role": "payoff",
+   "vo": "Jetzt grinst er jedes Mal, wenn er auf die Uhr schaut.",
+   "shots": [
+    {
+     "id": "B8a",
+     "source": "ai_still",
+     "location": "kitchen_morning",
+     "people": [
+      {
+       "role": "receiver",
+       "look": "kitchen_morning"
+      }
+     ],
+     "props": [],
+     "product_visible": "small",
+     "image_prompt": "The receiver stands at the kitchen counter, his left forearm raised. He already wears the watch with the new strap and glances at it, grinning.",
+     "weight": 1.0
+    },
+    {
+     "id": "B8b",
+     "source": "ai_still",
+     "location": "kitchen_morning",
+     "people": [
+      {
+       "role": "giver",
+       "look": "kitchen_morning"
+      },
+      {
+       "role": "receiver",
+       "look": "kitchen_morning"
+      }
+     ],
+     "props": [],
+     "product_visible": "small",
+     "image_prompt": "The gift-giver and the receiver stand close together in the kitchen and smile at each other. The watch is on his left wrist, small in the picture.",
+     "weight": 1.0
+    }
+   ]
+  }
+ ],
+ "missing_footage": [
+  {
+   "what": "Close-up from above: the cognac strap flat on dark wood, warm light from the side",
+   "seconds": 2,
+   "for_shot": "B4a"
+  }
+ ],
+ "end_card": {
+  "slogan": "Dein Text. Dein Armband.",
+  "show_search_bar": true,
+  "snow": false
+ },
+ "music_mood": "funny",
+ "caption": "Was würdest du ihm gravieren lassen? #geschenkidee #gravur #fürihn"
+}

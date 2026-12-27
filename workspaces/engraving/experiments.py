@@ -8,6 +8,7 @@ Choices always respect the compat rules in style.yaml, for example vatertag only
 import random
 
 DIMENSIONS = ("angle", "engraving_tone", "occasion", "hook_type", "cast_id", "product_id")
+TEMPLATE = "template"  # styles with several story templates pick this first; story_gift has none
 EXPLOIT = 0.7
 MIN_SCORED = 6        # scored videos in this style before scores are used at all
 MIN_PER_VALUE = 2     # scored videos a value needs before its average counts
@@ -23,10 +24,13 @@ def score(v: dict) -> float | None:
 
 
 def allowed(spec: dict, dim: str, chosen: dict, casts: list[dict], products: list[dict]) -> list[str]:
-    compat = spec.get("compat", {})
+    compat, template = spec.get("compat", {}), spec.get("templates", {}).get(chosen.get(TEMPLATE), {})
+    if dim == TEMPLATE:
+        have = {p.get("category") for p in products}
+        return [k for k in spec["variants"][TEMPLATE] if have & set(spec["templates"][k]["categories"])]
     if dim == "angle":
-        kinds = {c["kind"] for c in casts}
-        return [a for a in spec["variants"]["angle"] if compat.get("angle_cast", {}).get(a) in kinds] or list(spec["variants"]["angle"])
+        kinds, angles = {c["kind"] for c in casts}, template.get("angles", spec["variants"]["angle"])
+        return [a for a in angles if compat.get("angle_cast", {}).get(a) in kinds] or list(angles)
     if dim == "engraving_tone":
         return compat.get("angle_tones", {}).get(chosen.get("angle"), spec["variants"]["engraving_tone"])
     if dim == "occasion":
@@ -36,7 +40,7 @@ def allowed(spec: dict, dim: str, chosen: dict, casts: list[dict], products: lis
         kind = compat.get("angle_cast", {}).get(chosen.get("angle"))
         return [c["id"] for c in casts if c["kind"] == kind] or [c["id"] for c in casts]
     if dim == "product_id":
-        return [p["id"] for p in products]
+        return [p["id"] for p in products if not template or p["category"] in template["categories"]]
     return list(spec["variants"][dim])
 
 
@@ -47,7 +51,7 @@ def pick(spec: dict, history: list[dict], casts: list[dict], products: list[dict
     scored = [(v, s) for v in history if (s := score(v)) is not None]
     mode = "rotate" if len(scored) < MIN_SCORED else ("best" if rng.random() < EXPLOIT else "explore")
     chosen: dict = {}
-    for dim in DIMENSIONS:
+    for dim in ([TEMPLATE] if TEMPLATE in spec["variants"] else []) + list(DIMENSIONS):
         options = allowed(spec, dim, chosen, casts, products)
         if not options:
             raise ValueError(f"Nothing to choose for {dim}. Add an approved cast and a product first.")
@@ -74,7 +78,7 @@ def pick(spec: dict, history: list[dict], casts: list[dict], products: list[dict
 def table(history: list[dict]) -> dict[str, list[dict]]:
     """Per dimension and value: videos made, videos scored, average score. For the Experiments page."""
     out = {}
-    for dim in DIMENSIONS:
+    for dim in ([TEMPLATE] if any(v.get(TEMPLATE) for v in history) else []) + list(DIMENSIONS):
         rows: dict[str, dict] = {}
         for v in history:
             row = rows.setdefault(v.get(dim) or "-", {"value": v.get(dim) or "-", "videos": 0, "scored": 0, "total": 0.0})

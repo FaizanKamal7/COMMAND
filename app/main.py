@@ -131,12 +131,18 @@ class Retry(BaseModel):
 class CatalogProduct(BaseModel):
     id: str = Field(pattern=r"^[a-z0-9_]{2,40}$")
     name: str = Field(min_length=2, max_length=100)
-    fit: str = Field(min_length=2, max_length=60)
+    category: str = Field("strap", max_length=20)  # catalog.py knows the categories and which texts each one needs
+    fit: str = Field("", max_length=60)
     colour: str = Field(min_length=2, max_length=100)
     leather: str = Field(min_length=2, max_length=100)
-    buckle: str = Field(min_length=2, max_length=160)
-    stitching: str = Field(min_length=2, max_length=100)
-    inner_side: str = Field(min_length=2, max_length=200)
+    buckle: str = Field("", max_length=160)
+    stitching: str = Field("", max_length=100)
+    inner_side: str = Field("", max_length=200)
+    size_mm: list[float] = Field([], max_length=3)
+    engrave_surface: str = Field("", max_length=200)
+    engrave_look: str = Field("", max_length=200)
+    handling: str = Field("", max_length=200)
+    custom_allowed: bool = True
     fits_most_watches: bool = False
     apple_watch: bool = False
     engraving_max_chars: int = Field(28, ge=5, le=60)
@@ -462,7 +468,7 @@ def remove_photo(ws: str, name: str):
 
 @app.get("/api/ws/{ws}/files/{name:path}")
 def get_file(ws: str, name: str):
-    if (not re.fullmatch(r"(photos/|catalog/[a-z0-9_]{2,40}/|music/[a-z]{3,12}-[0-9a-f]{8}/)?[a-z0-9_-]+\.(jpg|mp4|wav)", name)
+    if (not re.fullmatch(r"(photos/|footage/|catalog/[a-z0-9_]{2,40}/|music/[a-z]{3,12}-[0-9a-f]{8}/)?[a-z0-9_-]+\.(jpg|mp4|wav)", name)
             or not (path := space(ws).store.files / name).is_file()):
         raise LookupError("File not found.")
     return FileResponse(path)
@@ -492,7 +498,8 @@ def get_catalog(ws: str):
     base = cat.folder(w.store)
     return {"products": [{**p, "problems": cat.problems(p), "photo_count": len(cat.photo_paths(base, p))} for p in cat.products(base)],
             "casts": [{**c, "ready": cat.cast_ready(c), "problems": cat.cast_problems(c)} for c in w.store.casts()],
-            "cast_kinds": cat.CAST_KINDS, "photo_kinds": cat.PHOTO_KINDS, "live": config.live_media(),
+            "cast_kinds": cat.CAST_KINDS, "photo_kinds": cat.PHOTO_KINDS, "categories": {k: c["label"] for k, c in cat.CATEGORIES.items()}, "live": config.live_media(),
+            "footage": code.footage.items(w.store.files / "footage"), "footage_kinds": code.footage.KINDS,
             "image_price": config.CALL_PRICES["image"]}
 
 
@@ -500,6 +507,8 @@ def get_catalog(ws: str):
 def save_catalog_product(ws: str, body: CatalogProduct):
     w, code = styled(ws)
     cat, base = code.catalog, code.catalog.folder(w.store)
+    if body.category not in cat.CATEGORIES:
+        raise HTTPException(422, "Choose one of the product categories.")
     items = cat.products(base)
     old = next((p for p in items if p["id"] == body.id), None)
     new = cat.normal({**(old or {}), **body.model_dump(), "example": False, "photos": (old or {}).get("photos", [])})
@@ -560,6 +569,26 @@ def change_catalog_photo(ws: str, pid: str, name: str, what: str):
     for i, x in enumerate(p["photos"]):
         x["rank"] = i + 1
     cat.save_products(base, items)
+    return {"ok": True}
+
+
+@app.post("/api/ws/{ws}/catalog/footage")
+async def add_footage(ws: str, request: Request, kind: str, shows: str, product_id: str = "", engraving: str = ""):
+    """Your own video or photo for the story videos. It stays on this computer."""
+    w, code = styled(ws)
+    if product_id and not code.catalog.product(code.catalog.folder(w.store), product_id):
+        raise HTTPException(422, "This product is not in the catalog.")
+    data = await receive(request, 500)
+    try:
+        return await asyncio.to_thread(code.footage.add, w.store.files / "footage", data, kind=kind, product_id=product_id, shows=shows, engraving=engraving)
+    except ValueError as err:
+        raise HTTPException(422, str(err))
+
+
+@app.post("/api/ws/{ws}/catalog/footage/{fid}/remove")
+def remove_footage(ws: str, fid: str):
+    w, code = styled(ws)
+    code.footage.remove(w.store.files / "footage", fid)
     return {"ok": True}
 
 
