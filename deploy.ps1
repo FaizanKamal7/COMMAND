@@ -57,6 +57,8 @@ trap restore ERR
 
 echo "Installing the new code..."
 for i in $ITEMS; do rm -rf "./$i"; cp -r "$NEW/$i" "./$i"; chown -R root:root "./$i"; chmod -R u=rwX,go=rX "./$i"; done
+date +%s > app/DEPLOYED  # shown at the top of the website as "Last updated"
+chmod 644 app/DEPLOYED
 echo "Building..."
 docker compose build app
 docker compose up -d --no-deps app

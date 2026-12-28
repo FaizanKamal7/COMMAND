@@ -19,7 +19,7 @@ nav{display:flex;gap:4px;flex-wrap:wrap}
 nav button{background:none;border:0;border-radius:6px;padding:7px 13px;color:#b9c7c3;cursor:pointer}
 nav button[aria-current=page]{background:#2c3b38;color:#fff}
 .count{background:#f0b24a;color:#16211f;border-radius:9px;padding:0 7px;margin-left:6px;font-size:13px;font-weight:600}
-#mode{margin-left:auto;font-size:14px;color:#b9c7c3}
+#mode{margin-left:auto;font-size:14px;color:#b9c7c3;text-align:right}#mode small{display:block;font-size:12px;margin-top:2px}
 main{max-width:1320px;margin:0 auto;padding:24px}
 .muted{color:var(--soft)}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px;min-width:0}
@@ -75,7 +75,7 @@ dt{color:var(--soft)}dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
 .head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:18px}.head p{margin:4px 0 0}
 #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:8px;padding:11px 18px;max-width:90vw}
 #toast.bad{background:var(--bad)}
-@media(max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}main{padding:16px}#mode{margin-left:0}}
+@media(max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}main{padding:16px}#mode{margin-left:0;text-align:left}}
 @media(prefers-reduced-motion:reduce){.edge.live{animation:none}}
 header select{width:auto;min-height:36px;margin:0;background:#2c3b38;color:#fff;border-color:#4a5c58;padding:5px 10px}
 .host{border:2px solid var(--ink);border-radius:12px;background:var(--panel);margin-top:16px}
@@ -163,7 +163,8 @@ function drawNav(){const w=S.data.waiting.length,o=S.data.outbox.filter(x=>!x.do
   $('#ws').replaceChildren(...S.sys.workspaces.map(x=>el('option',{value:x.id},x.name)),el('option',{value:''},'New workspace…'));$('#ws').value=S.ws;
   $('#nav').replaceChildren(...[['map','Map'],adTypes().length&&['create','Create ad'],['business','Business'],['bots','Bots'],['approvals','Approvals',w],['outbox','Outbox',o],['videos','Videos'],['history','History'],space().has_products&&['products','Products'],space().has_styles&&['catalog','Catalog'],space().has_styles&&['music','Music'],space().has_styles&&['experiments','Experiments'],space().has_styles&&['compare','Compare models'],['settings','Settings'],['system','System']].filter(Boolean).map(([id,l,n])=>
     el('button',{'aria-current':S.tab===id&&'page',onclick:()=>go(id)},l,n?el('span',{class:'count'},String(n)):null)));
-  $('#mode').textContent=(S.sys.host.dry_run?'DRY RUN, nothing is paid. ':'')+(S.sys.host.model?'AI writing: on':'AI writing: off')+', AI pictures and video: '+(S.sys.host.live_media?'on':'off (free placeholders)')}
+  $('#mode').replaceChildren((S.sys.host.dry_run?'DRY RUN, nothing is paid. ':'')+(S.sys.host.model?'AI writing: on':'AI writing: off')+', AI pictures and video: '+(S.sys.host.live_media?'on':'off (free placeholders)'),
+    S.sys.host.deployed?el('small',{},'Last updated on '+new Date(S.sys.host.deployed*1000).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'})):'')}
 function draw(){drawNav();$('#main').replaceChildren(...({map:mapView,create:createView,business:businessView,bots:botsView,approvals:approvalsView,outbox:outboxView,history:historyView,videos:videosView,products:productsView,catalog:catalogView,experiments:experimentsView,music:musicView,compare:compareView,settings:settingsView,system:systemView,newws:newWorkspace})[S.tab]().flat().filter(Boolean))}
 // Times are stored in UTC; show them in your own time zone.
 const when=t=>t?new Date(t.replace(' ','T')+'Z').toLocaleString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'';

@@ -11,6 +11,14 @@ import psutil
 from . import config
 
 
+def deployed() -> int:
+    """When deploy.ps1 last put new code on this server, in seconds since 1970. 0 on your own computer. A restart does not change it."""
+    try:
+        return int((config.ROOT / "app" / "DEPLOYED").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return 0
+
+
 def info(address: str) -> dict:
     proc = psutil.Process()
     docker = Path("/.dockerenv").exists()
@@ -24,6 +32,7 @@ def info(address: str) -> dict:
         "python": platform.python_version(),
         "folder": str(config.ROOT),
         "process": os.getpid(),
+        "deployed": deployed(),
         "uptime": int(time.time() - proc.create_time()),
         "memory_mb": round(proc.memory_info().rss / 1e6),
         "disk_free_gb": round(disk.free / 1e9, 1),

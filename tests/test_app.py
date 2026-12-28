@@ -218,3 +218,11 @@ def test_access(client, monkeypatch):
     r = client.get("/api/system", headers={"Host": "shop.example.com"})
     assert r.status_code == 200 and not r.json()["host"]["private"]
     assert client.get("/api/system", headers={"Host": "other.example.com"}).status_code == 403
+
+
+def test_the_page_knows_when_it_was_last_deployed(client, monkeypatch, tmp_path):
+    monkeypatch.setattr(config, "ROOT", tmp_path)
+    assert client.get("/api/system").json()["host"]["deployed"] == 0  # your own computer
+    (tmp_path / "app").mkdir()
+    (tmp_path / "app" / "DEPLOYED").write_text("1798470000\n", encoding="utf-8")
+    assert client.get("/api/system").json()["host"]["deployed"] == 1798470000
