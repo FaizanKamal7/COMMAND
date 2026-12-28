@@ -8,11 +8,12 @@ from . import catalog
 PRODUCT_LOCK = ("Use the exact watch strap from the product reference images: same leather color and texture, same stitching "
                 "color, same buckle shape and finish, same width. Do not redesign or restyle it.")
 
-STRAP_RULES = (
+STRAP_FIT = (
     "The strap is attached to the watch at both lugs. The buckle piece and the long holed piece are on opposite sides of the "
     "watch case. The tail goes through the keeper loop. "
     "The strap follows the natural curve of the wrist and sits flat against the skin. No twisting, no floating, no extra straps, "
-    "no duplicated buckles. "
+    "no duplicated buckles. ")
+STRAP_RULES = STRAP_FIT + (
     "The engraving is on the inner, skin-facing side of the long piece. It is never on the outside, never mirrored, never upside "
     "down relative to the camera.")
 WATCH_RULE = ("The watch case is a realistic size for the wrist: 38-44 mm on an adult wrist. No visible brand logos, no readable "

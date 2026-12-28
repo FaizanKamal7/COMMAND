@@ -161,10 +161,10 @@ const bot=(id=S.bot)=>S.data.bots.find(b=>b.id===id),space=()=>S.sys.workspaces.
 const go=(tab,more={})=>safe(async()=>{Object.assign(S,{tab,edit:null,form:null},more);await load();draw();if(tab==='compare')followCompare()})();
 function drawNav(){const w=S.data.waiting.length,o=S.data.outbox.filter(x=>!x.done).length;
   $('#ws').replaceChildren(...S.sys.workspaces.map(x=>el('option',{value:x.id},x.name)),el('option',{value:''},'New workspace…'));$('#ws').value=S.ws;
-  $('#nav').replaceChildren(...[['map','Map'],['business','Business'],['bots','Bots'],['approvals','Approvals',w],['outbox','Outbox',o],['videos','Videos'],['history','History'],space().has_products&&['products','Products'],space().has_styles&&['catalog','Catalog'],space().has_styles&&['music','Music'],space().has_styles&&['experiments','Experiments'],space().has_styles&&['compare','Compare models'],['settings','Settings'],['system','System']].filter(Boolean).map(([id,l,n])=>
+  $('#nav').replaceChildren(...[['map','Map'],adTypes().length&&['create','Create ad'],['business','Business'],['bots','Bots'],['approvals','Approvals',w],['outbox','Outbox',o],['videos','Videos'],['history','History'],space().has_products&&['products','Products'],space().has_styles&&['catalog','Catalog'],space().has_styles&&['music','Music'],space().has_styles&&['experiments','Experiments'],space().has_styles&&['compare','Compare models'],['settings','Settings'],['system','System']].filter(Boolean).map(([id,l,n])=>
     el('button',{'aria-current':S.tab===id&&'page',onclick:()=>go(id)},l,n?el('span',{class:'count'},String(n)):null)));
   $('#mode').textContent=(S.sys.host.dry_run?'DRY RUN, nothing is paid. ':'')+(S.sys.host.model?'AI writing: on':'AI writing: off')+', AI pictures and video: '+(S.sys.host.live_media?'on':'off (free placeholders)')}
-function draw(){drawNav();$('#main').replaceChildren(...({map:mapView,business:businessView,bots:botsView,approvals:approvalsView,outbox:outboxView,history:historyView,videos:videosView,products:productsView,catalog:catalogView,experiments:experimentsView,music:musicView,compare:compareView,settings:settingsView,system:systemView,newws:newWorkspace})[S.tab]().flat().filter(Boolean))}
+function draw(){drawNav();$('#main').replaceChildren(...({map:mapView,create:createView,business:businessView,bots:botsView,approvals:approvalsView,outbox:outboxView,history:historyView,videos:videosView,products:productsView,catalog:catalogView,experiments:experimentsView,music:musicView,compare:compareView,settings:settingsView,system:systemView,newws:newWorkspace})[S.tab]().flat().filter(Boolean))}
 // Times are stored in UTC; show them in your own time zone.
 const when=t=>t?new Date(t.replace(' ','T')+'Z').toLocaleString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'';
 const page=(h,p,...btn)=>el('div',{class:'head'},el('div',{},el('h2',{},h),el('p',{class:'muted'},p)),...btn);
@@ -226,11 +226,27 @@ function botsView(){if(S.form)return[botForm(S.form)];const b=bot();
 function startForm(b){return el('form',{id:'start',onsubmit:safe(async e=>{e.preventDefault();
     const vals=Object.fromEntries(new FormData(e.target)),r=await W(`bots/${b.id}/run`,{inputs:vals});await openRun(r.id);
     for(const i of b.inputs){const x=$(`#start [name=${i.key}]`);if(x)x.value=vals[i.key]}})},
-  b.inputs.map(i=>el('label',{class:i.type==='text'&&'wide'},i.label,
-    i.type==='product'?el('select',{name:i.key},S.data.products.map(p=>el('option',{value:p.sku,selected:p.sku===i.default},p.name+(p.sample?' (example)':'')))):
-    i.type==='select'?el('select',{name:i.key},i.options.map(o=>el('option',{},o))):
-    i.type==='text'?el('textarea',{name:i.key,required:true,maxlength:4000}):el('input',{name:i.key,required:!i.optional,maxlength:i.optional?300:60}))),
+  b.inputs.map(field),
   el('button',{class:'btn go',disabled:b.settings.paused},'Run bot'))}
+// One input of a start form. An option is a value, or [value, what you read].
+function field(i){return el('label',{class:i.type==='text'&&'wide'},i.label,
+    i.type==='product'?el('select',{name:i.key},S.data.products.map(p=>el('option',{value:p.sku,selected:p.sku===i.default},p.name+(p.sample?' (example)':'')))):
+    i.type==='select'?el('select',{name:i.key},i.options.map(o=>Array.isArray(o)?el('option',{value:o[0]},o[1]):el('option',{},o))):
+    i.type==='text'?el('textarea',{name:i.key,required:true,maxlength:4000}):el('input',{name:i.key,required:!i.optional,maxlength:i.optional?300:60}))}
+// ---- create ad: the type of ad, then the product, then the few choices this type has ----
+const adTypes=()=>S.data.bots.flatMap(b=>(b.ad_types||[]).map(t=>({...t,bot:b,key:b.id+'/'+t.id})));
+function createView(){const all=adTypes(),t=all.find(x=>x.key===S.ad)||all[0];if(!t)return[page('Create ad','This workspace has no ads.')];
+  const kind=el('select',{onchange:e=>{S.ad=e.target.value;S.adProduct=form.product_id?.value;draw()}},all.map(x=>el('option',{value:x.key,selected:x===t},x.label)));
+  const form=el('form',{class:'panel card',onsubmit:safe(async e=>{e.preventDefault();
+      const r=await W(`bots/${t.bot.id}/run`,{inputs:{...t.set,...Object.fromEntries(new FormData(form))}});S.ad=t.key;await openRun(r.id);toast('Started')})},
+    el('label',{},'1. Type of ad',kind),el('p',{class:'muted',style:'margin:6px 0 0'},t.about),
+    t.products.length?el('label',{},'2. Product',el('select',{name:'product_id'},t.products.map(([id,name])=>el('option',{value:id,selected:id===S.adProduct},name)))):
+      el('div',{class:'warn'},'No product fits this type of ad yet. It needs at least 2 real photos. ',el('button',{class:'link',type:'button',onclick:()=>go('catalog')},'Open Catalog')),
+    el('p',{style:'margin:16px 0 0'},el('b',{},'3. Details')),el('div',{class:'grid',style:'margin-top:0'},t.bot.inputs.filter(i=>t.ask.includes(i.key)).map(field)),
+    el('p',{class:'muted'},S.sys.host.live_media?(t.cost==null?'The chosen video model is not offered any more. Choose another one on the Settings page.':`About ${money(t.cost)} for the whole ad, a little more if a shot is made again.`)+' You approve the plan before anything is paid.':'Free test with placeholders: nothing is paid.'),
+    t.bot.settings.paused?el('div',{class:'warn'},'This bot is paused. Turn it on from the Map.'):null,
+    el('div',{class:'row'},el('button',{class:'btn go',disabled:t.bot.settings.paused||!t.products.length},'Create ad')));
+  return[page('Create ad','Choose the type of ad and the product. The app prepares everything and asks you at each step.'),form]}
 const HH=78,RY=96;
 function canvas(b){const cols=Math.max(...b.nodes.map(n=>n.col))+1,wide=cols>7,NW=wide?122:140,GX=wide?16:36,P=wide?14:24,rows=Math.max(...b.nodes.map(n=>n.row)),w=P*2+cols*NW+(cols-1)*GX,h=P*2+RY*rows+HH;
   const pos=Object.fromEntries(b.nodes.map(n=>[n.id,{x:P+n.col*(NW+GX),y:P+n.row*RY}])),st=id=>S.run?.steps[id]?.status||'idle',svg=wires();

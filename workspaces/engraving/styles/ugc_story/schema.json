@@ -85,7 +85,7 @@
       "type": "object", "additionalProperties": false, "required": ["slogan", "show_search_bar", "snow"],
       "properties": {"slogan": {"type": "string", "minLength": 1, "maxLength": 50}, "show_search_bar": {"type": "boolean"}, "snow": {"type": "boolean"}}
     },
-    "music_mood": {"enum": ["warm", "romantic", "funny", "cosy", "uplifting", "christmas"]},
+    "music_mood": {"enum": ["warm", "romantic", "funny", "cosy", "uplifting", "christmas", "elegant"]},
     "caption": {"type": "string", "minLength": 1, "maxLength": 300}
   },
   "$defs": {

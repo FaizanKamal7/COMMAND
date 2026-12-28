@@ -205,7 +205,10 @@ def space(ws: str) -> bots.Workspace:
 
 
 def public(w: bots.Workspace, b: dict) -> dict:
-    return {**{k: b[k] for k in ("id", "name", "job", "allow", "inputs", "nodes", "edges")}, "custom": b.get("custom"),
+    form = b["form"](flows.Tools(w, b, 0)) if b.get("form") else {}  # choices that depend on your data, such as the products
+    options = form.get("options", {})
+    return {**{k: b[k] for k in ("id", "name", "job", "allow", "nodes", "edges")}, "custom": b.get("custom"),
+            "inputs": [{**i, "options": options[i["key"]]} if i["key"] in options else i for i in b["inputs"]], "ad_types": form.get("ad_types", []),
             "style": b.get("style", ""),
             "settings": w.settings(b), "stats": w.store.stats(b["id"]),
             "can_repeat": bool(b.get("can_repeat")), "asks_you": any(n["kind"] == "human" for n in b["nodes"])}
@@ -700,7 +703,9 @@ def get_experiments(ws: str):
             continue
         every = w.settings(b)["every_days"]
         modes = style.spec.get("cost_modes", {})
-        mode = style.spec.get("default_cost_mode") if b["style"] in ("single_take", "ugc_story") else settings.get("cost_mode", style.spec.get("default_cost_mode"))
+        mode = settings.get("cost_mode")
+        if b["style"] in ("single_take", "ugc_story") or mode not in modes:
+            mode = style.spec.get("default_cost_mode")
         est = modes.get(mode, {}).get("estimate", 0)
         if b.get("estimate") and mode in modes:
             try:

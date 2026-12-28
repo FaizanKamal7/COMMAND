@@ -21,7 +21,8 @@ from . import editor, timeline, tts
 MOODS = {
     "warm": ("warm, gentle and sincere", 90), "romantic": ("tender, romantic and intimate", 76),
     "funny": ("playful, light-hearted and quirky", 112), "cosy": ("cosy, calm and homely", 80),
-    "uplifting": ("bright, hopeful and uplifting", 108), "christmas": ("festive, wintry and heart-warming, original melody", 92)}
+    "uplifting": ("bright, hopeful and uplifting", 108), "christmas": ("festive, wintry and heart-warming, original melody", 92),
+    "elegant": ("elegant, modern and luxurious, soft piano over a restrained deep electronic beat, like a watch commercial,", 96)}
 INSTRUMENTS = ("fingerpicked acoustic guitar with soft upright bass", "felt piano with light strings",
                "ukulele, soft hand percussion and glockenspiel", "mellow electric piano with brushed drums")
 FORBIDDEN = re.compile(r"music\s*-?_?gen\b|stable[\s_-]*audio|\byue\b", re.I)  # not allowed for commercial use

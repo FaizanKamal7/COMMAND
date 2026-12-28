@@ -95,8 +95,15 @@ async def pick(ctx, t):
         chosen = {**chosen, "variants": {**chosen["variants"], "template": [k for k in chosen["variants"]["template"] if k not in wait]}}
     if ctx.get("template") in chosen["variants"]["template"]:  # you chose the template when you started the run
         chosen = {**chosen, "variants": {**chosen["variants"], "template": [ctx["template"]]}}
-    ctx["variant"], ctx["why"] = experiments.pick(chosen, t.videos(), gift.casts(t), usable(t))
+    products = usable(t)
+    if wanted := ctx.get("product_id"):  # you chose the product when you started the run
+        products = [p for p in products if p["id"] == wanted]
+        if not experiments.allowed(chosen, "template", {}, [], products):
+            raise Blocked("This story does not work with the chosen product. Choose another product or another kind of ad.")
+    ctx["variant"], ctx["why"] = experiments.pick(chosen, t.videos(), gift.casts(t), products)
     if paid() and chosen["templates"][ctx["variant"]["template"]].get("needs_footage") and ctx["variant"]["product_id"] not in laser:
+        if ctx.get("product_id"):
+            raise Blocked("This story needs a real clip of the laser for the chosen product first. Add it under Real footage on the Catalog page.")
         ctx["variant"]["product_id"] = laser[0]
     ctx["picked"] = dict(ctx["variant"])
     t.save_video(**ctx["variant"], cost_mode=ctx["cost_mode"], chosen_by="scheduler")
@@ -967,6 +974,22 @@ def from_text(wish, t):
     return {"cost_mode": spec()["default_cost_mode"], "wish": wish}
 
 
+def form(t) -> dict:
+    """What the start form and the page "Create ad" offer: the products, and every story as a type of ad."""
+    products, types = usable(t), []
+    for key in spec()["variants"]["template"]:
+        x = spec()["templates"][key]
+        try:
+            cost = estimate(t, spec()["default_cost_mode"], key)
+        except ValueError:  # the chosen video model is not offered any more
+            cost = None
+        types.append({"id": key, "label": f"UGC: {x['label']}", "about": x["for"][0].upper() + x["for"][1:] + ". A person talks to the camera, 25-35 s."
+                      + (" Paid videos need your own clip of the laser." if x.get("needs_footage") else ""),
+                      "cost": cost, "set": {"template": key}, "ask": ["cost_mode", "wish"],
+                      "products": [[p["id"], p["name"]] for p in products if p["category"] in x["categories"]]})
+    return {"options": {"product_id": [["", "next in turn"], *([p["id"], p["name"]] for p in products)]}, "ad_types": types}
+
+
 def make_bot(style) -> dict:
     global STYLE
     STYLE = style
@@ -992,6 +1015,7 @@ def make_bot(style) -> dict:
         id=b["id"], name=b["name"], job=b["job"], words=b["words"], allow=["ai", "media", "profile", "products", "outbox"],
         defaults={"budget": 50.0, "every_days": 0}, can_repeat=True,
         inputs=[dict(key="template", label="Story template", type="select", options=["next in turn", *names]),
+                dict(key="product_id", label="Product", type="select", options=[], optional=True),
                 dict(key="cost_mode", label="Cost mode", type="select", options=sorted(modes, key=lambda m: m != style.spec["default_cost_mode"])),
                 dict(key="wish", label="Special wish (optional)", type="line", optional=True)],
         title=lambda i, store: f"UGC story ({i.get('cost_mode', '')})", from_text=from_text,
@@ -1001,5 +1025,5 @@ def make_bot(style) -> dict:
                    ok_video=ok_video, ready=ready),
         validate=dict(ok_variant=check_variant, ok_plan=check_plan, ok_places=check_places, ok_shots=check_shots, ok_clips=check_clips,
                       ok_video=gift.check_video),
-        actions=dict(approve=act_approve, regenerate=act_regenerate, clip_set=act_clip_set, line=act_line), estimate=estimate,
+        actions=dict(approve=act_approve, regenerate=act_regenerate, clip_set=act_clip_set, line=act_line), estimate=estimate, form=form,
         model_slots=[m for m in modes if rules.every_shot(style.spec, m) or any(m in b.get("clip", []) for x in style.spec["templates"].values() for b in x["beats"])], retry_settable={"cost_mode": modes})

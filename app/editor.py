@@ -157,7 +157,7 @@ def caption_items(voices: list[tuple], hook: str, style: dict, size: tuple[int, 
     items = [timeline.text("label", "label", 0, total, _esc(style["label"]),
                            timeline.style(font, em(30), opacity=1 - 0x20 / 255, align="left",
                                           background={"color": "#000000", "opacity": 1 - 0x80 / 255, "padding": 8}),
-                           40, 70, anchor="top-left", layer=2)]
+                           40, 70, anchor="top-left", layer=2)] if style["label"] else []
     if hook.strip() and not hook_words:
         items.append(timeline.text("hook", "hook", 0, first(style["hook_seconds"]), _esc(hook),
                                    timeline.style(font, em(style["hook_size"]), style["colour"], outline=style["outline"] * 1.2),
@@ -210,10 +210,10 @@ def loudness(sound: Path) -> float:
 # ---- the whole video ----
 def compose(segments: list[Segment], voices: list[Voice], base: Path, *, hook: str, captions: dict, card: dict, audio: dict,
             ambience: Path | None = None, music: dict | None = None, hook_words: list[dict] | None = None,
-            effects: list[dict] | None = None) -> dict:
+            effects: list[dict] | None = None, texts: list[dict] | None = None) -> dict:
     """The timeline of a video. File names are written relative to base where possible. ambience: a sound file of a room, looped
     very quietly under the whole video and lowered while someone speaks. hook_words: see caption_items. effects: short sounds,
-    each {file, start, seconds, db, loop} with start and length in seconds."""
+    each {file, start, seconds, db, loop} with start and length in seconds. texts: finished text items (timeline.text) on top."""
     def name(path: Path) -> str:
         path = Path(path).resolve()
         return path.relative_to(base.resolve()).as_posix() if path.is_relative_to(base.resolve()) else path.as_posix()
@@ -244,17 +244,17 @@ def compose(segments: list[Segment], voices: list[Voice], base: Path, *, hook: s
         from . import music as library
         room += library.items(music, talk, total, t - fade)
     return timeline.new(*size, total, [*shots, *end_items(card, t - fade, last, size), *caption_items(spoken, hook, captions, size, total, hook_words),
-                                       *lines, *room],
+                                       *(texts or []), *lines, *room],
                         [{"from": shots[-1]["id"], "to": "end", "type": "dissolve", "frames": fade}] if fade else [],
                         {"lufs": audio["lufs"], "fade_out": {"start": t, "frames": last - fade}})
 
 
 def build(segments: list[Segment], voices: list[Voice], out: Path, *, hook: str, captions: dict, card: dict, audio: dict,
           preview: bool = False, ambience: Path | None = None, music: dict | None = None, hook_words: list[dict] | None = None,
-          effects: list[dict] | None = None) -> dict:
+          effects: list[dict] | None = None, texts: list[dict] | None = None) -> dict:
     """Edit the final video. Returns {"seconds": total, "body": length without the end card, "starts", "timeline"}."""
     tl = compose(segments, voices, out.parent, hook=hook, captions=captions, card=card, audio=audio, ambience=ambience, music=music,
-                 hook_words=hook_words, effects=effects)
+                 hook_words=hook_words, effects=effects, texts=texts)
     render.render(tl, out.parent, out, preview=preview)
     shots = timeline.shots_of(tl)[:-1]
     return {"seconds": round(tl["canvas"]["frames"] / FPS, 2), "body": round(timeline.end_of(shots[-1]) / FPS, 2),

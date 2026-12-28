@@ -2,6 +2,7 @@
 snow if you want it. The picture is made here with ffmpeg, free; the words are normal texts of the timeline, so they can be
 edited in the browser editor. Only used if a style asks for it (editor.compose, card["clip"])."""
 import random
+import re
 import tempfile
 from pathlib import Path
 
@@ -82,6 +83,23 @@ def _snow(size: int, count: int, seed: int) -> Image.Image:
     return im
 
 
+def line_with_hearts(draw: ImageDraw.ImageDraw, line: str, font: ImageFont.FreeTypeFont, px: int, y: float, middle: float = X, colour: str = "#F4E6D4") -> None:
+    """One centred line. Hearts are drawn, because the fonts have none."""
+    heart = px * .8
+    parts = re.split("[♥❤♡]\ufe0f?", line)
+    x = middle - (sum(font.getlength(p) for p in parts) + heart * (len(parts) - 1)) / 2
+    for i, part in enumerate(parts):
+        if i:
+            r, cx = heart * .22, x + heart / 2
+            for side in (-1, 1):
+                draw.ellipse((cx + side * r - r, y - 1.6 * r, cx + side * r + r, y + .4 * r), fill=colour)
+            draw.polygon([(cx - 1.85 * r, y - .1 * r), (cx + 1.85 * r, y - .1 * r), (cx, y + 1.9 * r)], fill=colour)
+            draw.rectangle((cx - r, y - .7 * r, cx + r, y), fill=colour)
+            x += heart
+        draw.text((x, y), part, font=font, fill=colour, anchor="lm")
+        x += font.getlength(part)
+
+
 def written(photo: Path, lines: list[str], out: Path) -> None:
     """A real product photo, darker and out of focus, with the engraving written over it. For an engraving the AI cannot spell."""
     w, h = SIZE
@@ -92,7 +110,7 @@ def written(photo: Path, lines: list[str], out: Path) -> None:
     long = max(face(100).getlength(x) for x in lines)
     px = min(96, int(100 * WIDE / long))
     for i, line in enumerate(lines):
-        draw.text((X, .42 * h + (i - (len(lines) - 1) / 2) * px * 1.5), line, font=face(px), fill="#F4E6D4", anchor="mm")
+        line_with_hearts(draw, line, face(px), px, .42 * h + (i - (len(lines) - 1) / 2) * px * 1.5)
     im.save(out, "JPEG", quality=92)
 
 

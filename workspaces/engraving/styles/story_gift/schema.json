@@ -37,7 +37,7 @@
         {"$ref": "#/$defs/scene", "properties": {"id": {"const": "S7"}, "role": {"const": "payoff"}}}
       ]
     },
-    "music_mood": {"enum": ["warm", "romantic", "funny", "cosy", "uplifting", "christmas"]},
+    "music_mood": {"enum": ["warm", "romantic", "funny", "cosy", "uplifting", "christmas", "elegant"]},
     "caption": {"type": "string", "minLength": 1, "maxLength": 300}
   },
   "$defs": {

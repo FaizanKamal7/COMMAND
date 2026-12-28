@@ -68,7 +68,21 @@ Every kind of video is a **style**: one folder in `workspaces/engraving/styles/`
 | `single_take` | The Video maker above: a front picture (2 s), an engraving picture that becomes a clip as long as the spoken line, three lines of text. Pictures are checked and remade up to twice. |
 | `story_gift` | **Story video**: a 22-30 s gift story in 7 scenes (hook, problem, discovery, product, engraving, reaction, payoff) with German voiceover, word-by-word captions and an end card. |
 | `ugc_story` | **UGC story**: a 25-35 s story for any product, from a template: gift story, everyday carry or maker process. Paid runs are on. |
+| `brand_ad` | **Branded ad**: a premium commercial of about 15 s for any product: opening, gift, engraving, change, hero. Real clips with their own sound, music, short texts, no voiceover. |
 | `strap_swap_asmr`, `pov_text_only`, `unboxing` | Ideas for later. Only a description, no bot yet. |
+
+### Create an ad: the type, then the product
+
+The page **Create ad** is the shortest way to a new ad: choose the type of ad (branded, or one of the UGC stories), then the product,
+then the few details of this type, and press **Create ad**. It shows about what the ad costs. The app asks you at every step.
+
+A **branded ad** needs a product with at least two photos and an approved cast of the kind Couple. You approve the plan (engraving, German
+texts, every prompt), the five pictures, the five clips and the finished ad. Nothing is paid before the plan is approved. With Veo 3.1 Lite it
+costs about $1.30. Every picture gets your product photos and the earlier pictures as references, so people, clothes, watch and product stay
+the same. If the engraving is on the inner side of a strap, it is shown before the strap is worn; choose **On the outside** only for products
+you really engrave there. This ad lives from its music: keep a track with the mood `elegant` on the Music page.
+
+The types of ad are data in `workspaces/engraving/styles/brand_ad/style.yaml`: copy the block under `types` for a new one.
 
 ### Make a story video
 
@@ -151,7 +165,7 @@ The video model of each cost mode is shared with Story video (Settings page).
 
 ### Background music
 
-The **Music** page is your own library. The script picks only a mood (warm, romantic, funny, cosy, uplifting or
+The **Music** page is your own library. The script picks only a mood (warm, romantic, funny, cosy, uplifting, elegant or
 christmas; you can change it when you approve the script). The app takes the kept track of that mood that was used
 least and fits it to the video. Without a fitting track the video is made without music, with a warning.
 

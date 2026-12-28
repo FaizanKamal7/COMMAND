@@ -1,0 +1,172 @@
+# Branded ads: short, quiet, premium commercials for any product. The first type follows the brief that made the owner's best
+# video (December 2026): opening, gift, engraving, change, hero. A new type of ad is only data: copy a block under `types`.
+# Viewers read German; every prompt to a picture or video model is English.
+name: brand_ad
+title: Branded ad
+description: Premium commercial of about 15 s, like a luxury watch ad. Every shot is a real clip, no voiceover, short texts on screen.
+status: active
+bot:
+  id: brand_ad
+  # The manager compares a task with these words. Words of the other bots (ad, video, strap, gift) would take work from them.
+  name: Branded commercial
+  job: Makes a premium commercial of about 15 s in five moving shots, for all products.
+  words: brand branded commercial premium luxury cinematic werbespot
+total_seconds: [12, 17]
+
+# In every text: {wearer} {giver} = the man / the woman, {he} {his} {him} = the wearer, {place}, {thing} = the product, {old} = the old
+# item, {watch}, {joint} = where a strap meets the watch, {box}.
+types:
+  premium_gift:
+    label: "Branded: premium gift"
+    for: "Like a luxury watch commercial: an everyday moment, a small gift box, the engraving up close, the new piece in use."
+    categories: [strap, wallet, key_fob, tumbler, other]
+    music_mood: elegant
+    slogan: Persönlich graviert.
+    slogan_custom: Gestalte deine eigene Gravur.      # if the product may carry the buyer's own text
+    caption: "Ein kleines Stück eurer Geschichte, für immer eingraviert. #geschenkidee #graviert #personalisiert #stilvan"
+    # seconds: length in the video. people: who is seen; hands: only the hands. product: false, true or hero (more product photos).
+    # after: earlier shots whose picture is a reference. engraving: always, outside (only if it is on the visible side) or never.
+    shots:
+      - id: S1
+        role: opening
+        seconds: 2.4
+        people: [wearer]
+        text: Manche Dinge verdienen eine persönliche Note.
+        scene: "{wearer} sits alone at a wooden table in {place}. Medium close-up, natural candid pose, a calm and slightly thoughtful look. {opening}"
+        motion: "{opening_motion} The camera pushes in slowly and smoothly."
+        sound: quiet room tone of the place
+      - id: S2
+        role: gift
+        seconds: 2.4
+        people: [wearer, giver]
+        after: [S1]
+        text: ""
+        scene: "{giver} sits across from {wearer} at the same wooden table and has just set {box} in front of {him}; {g_his} fingertips still rest on the closed lid. {wearer} looks at the box with genuine, quiet curiosity. Medium close-up over the table, both faces softly lit, the box sharp in the foreground."
+        motion: "{giver} slides the closed box a few centimetres towards {wearer} and draws {g_his} hand back with a small smile. {wearer} looks from the box to {giver} and starts to smile. The lid stays closed the whole time."
+        sound: a soft slide of the box on wood, quiet room tone
+      - id: S3
+        role: engraving
+        seconds: 2.4
+        people: []
+        product: hero
+        engraving: always
+        after: [S2]
+        text: Nur für dich gemacht.
+        scene: "Intimate macro shot from above: {box} stands open on the same wooden table, the lid lies next to it. Inside, on a plain cream cushion, lies the {thing}, with the engraved side towards the camera, large and in perfect focus."
+        motion: "Nothing in the picture moves. The camera glides slowly closer to the engraving while warm light travels softly over the material."
+        sound: a very soft whoosh, then silence
+      - id: S4
+        role: change
+        seconds: 2.6
+        people: [wearer]
+        hands: true
+        product: true
+        after: [S1, S3]
+        text: ""
+        scene: "{change}"
+        motion: "{change_motion}"
+        sound: one soft, precise, satisfying click
+      - id: S5
+        role: hero
+        seconds: 2.8
+        people: [wearer]
+        hands: true
+        product: hero
+        engraving: outside
+        after: [S4]
+        text: Ein kleines Stück eurer Geschichte.
+        scene: "{hero}"
+        motion: "{hero_motion}"
+        sound: a low, soft bass swell, quiet room tone
+
+# What the shots show for each kind of product.
+items:
+  strap:
+    old: a basic, slightly worn black silicone strap
+    opening: "{he} looks down at {watch} on {his} left wrist, which rests on the table near the camera. The watch wears {old}. The watch and the old strap are clearly visible."
+    opening_motion: "{wearer} turns {his} wrist a little and glances at the watch, then breathes out calmly."
+    change: "Extreme macro close-up: one hand of {wearer} holds {watch} steady just above the wooden table, two fingers of the other hand hold one end of the {thing} exactly in line with {joint}, a few millimetres before it goes in. {old} lies removed on the table, out of focus in the background. The other half of the {thing} is already attached to the opposite side of the watch."
+    change_motion: "The two fingers slide the end of the {thing} straight into {joint} until it sits flush and locks, then let go. One small, precise movement. The strap does not bend, stretch or change, and no part floats."
+    hero: "Product hero macro: {watch} with the {thing} on the left wrist of {wearer}, {his} cuff slightly pulled back, warm directional light on the leather grain and the stitching, dark chocolate brown background, very shallow depth of field."
+    hero_motion: "The wrist rotates slowly by a few degrees towards the warm light, and the light glides over the leather. The camera pushes in very slowly."
+  wallet:
+    old: an old, bulging, worn-out fabric wallet
+    opening: "{he} looks down at {old} in {his} hands, just above the table. The worn edges are clearly visible."
+    opening_motion: "{wearer} turns the old wallet over once in {his} hands and breathes out calmly."
+    change: "Extreme macro close-up on the wooden table: one hand of {wearer} holds the open {thing}, two fingers of the other hand hold a plain blank card exactly in line with a card slot, half of it already inside. {old} lies empty in the background, out of focus."
+    change_motion: "The two fingers slide the plain card straight down into the slot until it sits flush, then let go. One small, precise movement. The wallet keeps its shape."
+    hero: "Product hero macro: one hand of {wearer} holds the closed {thing} towards the camera, warm directional light on the material and the seams, dark chocolate brown background, very shallow depth of field."
+    hero_motion: "The hand tilts the closed product slowly by a few degrees towards the warm light, and the light glides over the surface. The camera pushes in very slowly."
+  key_fob:
+    old: a bare metal ring with two plain keys and no fob
+    opening: "{he} looks down at {old} in {his} open palm, just above the table."
+    opening_motion: "{wearer} lets the keys move a little in {his} palm and breathes out calmly."
+    change: "Extreme macro close-up on the wooden table: one hand of {wearer} holds the {thing}, already attached to a metal ring with two plain keys, just above the table. Every part hangs or rests naturally."
+    change_motion: "The hand lays the keys with the {thing} gently down on the wood and draws back. One small, precise movement."
+    hero: "Product hero macro: the {thing} hangs from two fingers of {wearer}, warm directional light on the material and the seams, dark chocolate brown background, very shallow depth of field."
+    hero_motion: "The product swings very slightly and turns by a few degrees towards the warm light. The camera pushes in very slowly."
+  tumbler:
+    old: a plain, crumpled paper cup
+    opening: "{he} looks down at {old} in front of {him} on the table, one hand around it."
+    opening_motion: "{wearer} turns the paper cup a little on the table and breathes out calmly."
+    change: "Extreme macro close-up on the wooden table: one hand of {wearer} holds the {thing} just above the table, the other hand moves the old paper cup aside in the background, out of focus."
+    change_motion: "The hand sets the {thing} down on the wood, straight and gently, and lets go. One small, precise movement."
+    hero: "Product hero macro: both hands of {wearer} hold the {thing} upright, warm directional light on the surface, dark chocolate brown background, very shallow depth of field."
+    hero_motion: "The hands turn the upright product slowly by a few degrees towards the warm light. The camera pushes in very slowly."
+  other:
+    old: nothing in particular
+    opening: "{his} hands rest on the empty table in front of {him}."
+    opening_motion: "{wearer} looks out of the window for a moment and breathes out calmly."
+    change: "Extreme macro close-up on the wooden table: one hand of {wearer} holds the {thing} just above the table with a clear, natural grip."
+    change_motion: "The hand lays the {thing} gently down on the wood and draws back. One small, precise movement."
+    hero: "Product hero macro: the hands of {wearer} hold the {thing} towards the camera, warm directional light on the material, dark chocolate brown background, very shallow depth of field."
+    hero_motion: "The hands tilt the product slowly by a few degrees towards the warm light. The camera pushes in very slowly."
+
+box: a small, matte, dark brown gift box with a lift-off lid and no logo
+watches:       # the same words in every picture, so the watch stays the same
+  apple: a modern rectangular smartwatch with rounded corners, a dark metal case and a black, switched-off screen
+  classic: a classic round steel watch with a plain cream dial and slim hands
+joints: {apple: the connector slot of the watch case, classic: the gap between the lugs of the watch case}
+clothes:
+  man: a fine charcoal knit sweater with the sleeves pushed up a little
+  woman: a cream silk blouse and small gold earrings
+places:
+  cafe: {label: Modern café in the afternoon, prompt: "a sophisticated modern café by a large window, warm golden afternoon sunlight, blurred background"}
+  living_room: {label: Living room in the evening, prompt: "an elegant living room in the evening, warm lamps, dark wood and a softly glowing fireplace, blurred background"}
+  restaurant: {label: Fine restaurant at night, prompt: "a quiet fine restaurant at night, candlelight, dark walls with subtle brass details, blurred background"}
+  winter_window: {label: Winter window, prompt: "a cosy modern room beside a window with soft snowfall outside, warm lights inside, blurred background"}
+look: >-
+  Photorealistic luxury lifestyle commercial, like a premium watch campaign. Warm cinematic light, rich brown tones, subtle gold
+  highlights, natural skin texture, premium cinema lens, natural expressions, nothing exaggerated.
+
+directions:
+  she_gives: {label: She gives it to him, wearer: receiver, giver: giver}
+  he_gives: {label: He gives it to her, wearer: giver, giver: receiver}
+sides:         # where the engraving is on a strap. Only the outside can be read on the wrist.
+  catalog: As in the catalog
+  outside: On the outside, readable on the wrist
+engraving: {line1: ALEX ♥ EMMA, line2: 14 · 02 · 2024}      # only if you write nothing
+
+# Every role above, for the lessons on the History page.
+scenes:
+  - {id: S1, role: opening}
+  - {id: S2, role: gift}
+  - {id: S3, role: engraving}
+  - {id: S4, role: change}
+  - {id: S5, role: hero}
+
+# label: a text in the corner of the whole video, for example Szene nachgestellt. Empty: none.
+captions: {label: "", size: 82, colour: "#FFFFFF", highlight: "#FFC94D", outline: 6, max_words_on_screen: 4, safe_bottom: 0.20, safe_right: 0.15,
+           hook_size: 92, hook_seconds: 2.5}
+text: {font: Lora SemiBold, size: 68, colour: "#FFF6EA", y: 0.70, delay: 0.25}
+checks: {new_tries: 1}
+clip: {default_in: 0.4}
+end_card: {seconds: 2.5, shop: Stilvan, address: stilvan.de, dissolve_frames: 6}
+# ambient_db: the clips' own sound (click, whoosh, room) under the music.
+audio: {lufs: -14, ambient_db: -7, ambience_db: -32, ambience_duck_db: 0}
+cost_modes:
+  video: {label: "Video: every shot is a real video clip with its own sound", estimate: 1.3}
+default_cost_mode: video
+variants:
+  template: [premium_gift]
+  angle: [she_gives, he_gives]

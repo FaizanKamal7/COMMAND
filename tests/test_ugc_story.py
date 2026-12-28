@@ -668,7 +668,7 @@ def test_plans_for_the_video_mode(name):
 
 
 def test_the_video_mode_is_the_default(client, monkeypatch):
-    assert SPEC["default_cost_mode"] == "video" and flows.bots.ALL[E].bot("ugc_story")["inputs"][1]["options"][0] == "video"
+    assert SPEC["default_cost_mode"] == "video" and flows.bots.ALL[E].bot("ugc_story")["inputs"][2]["options"][0] == "video"
     monkeypatch.setattr(config, "OPENROUTER_API_KEY", "o")
     t = flows.Tools(flows.bots.ALL[E], flows.bots.ALL[E].bot("ugc_story"), 0)
     assert t.video_choice("video")["model"] == config.CHEAP_VIDEO_MODEL

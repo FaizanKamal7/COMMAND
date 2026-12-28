@@ -4,7 +4,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
-from . import editor
+from . import editor, endcard
 
 COLOURS = {"hook": ("#3b2a20", "#c58b5a"), "problem": ("#2b2f33", "#8a9aa6"), "discovery": ("#1d1d1f", "#6b5a4d"),
            "product": ("#2a1a10", "#b07a46"), "engraving": ("#3a2616", "#d9b48a"), "reaction": ("#3c2a2a", "#d39a7c"),
@@ -22,7 +22,7 @@ def scene_picture(scene_id: str, role: str, out: Path, engraving: list[str] | No
         draw.rounded_rectangle((60, 600, 708, 860), 40, fill="#c9a27c", outline="#7d5636", width=6)
         for i, line in enumerate(engraving):
             size = 44 if len(line) <= 22 else 36
-            draw.text((384, 690 + i * 80), line, font=ImageFont.truetype(str(FONT), size), fill="#2a1a12", anchor="mm")
+            endcard.line_with_hearts(draw, line, ImageFont.truetype(str(FONT), size), size, 690 + i * 80, 384, "#2a1a12")
     if note:
         draw.text((384, 1000), note[:40], font=ImageFont.truetype(str(FONT), 30), fill="white", anchor="mm")
     draw.text((384, 1320), "PLACEHOLDER, NO AI USED", font=ImageFont.truetype(str(FONT), 26), fill="white", anchor="mm")
