@@ -242,12 +242,25 @@ async def new_workspace(body: NewWorkspace):
     return {"id": bots.add_workspace(body.name.strip(), body.description.strip())}
 
 
+def recent(w: bots.Workspace) -> list[dict]:
+    """The latest runs without their content: number, bot, state, the step they are at and why they stopped."""
+    team = {b["id"]: b for b in w.bots()}
+    return [{**{k: r[k] for k in ("id", "bot", "title", "status", "parent", "created")}, "why": flows.why(r),
+             **flows.progress(r, team.get(r["bot"]))} for r in w.store.runs()]
+
+
+@app.get("/api/ws/{ws}/runs")
+def get_runs(ws: str):
+    """Small on purpose: the page asks for it every few seconds to show the work in progress."""
+    return {"runs": recent(space(ws))}
+
+
 @app.get("/api/ws/{ws}")
 def state(ws: str):
     w = space(ws)
     return {"bots": [public(w, b) for b in w.bots()], "products": w.store.products(),
             "profile": w.store.profile(), "photos": [p.name for p in w.store.photos()],
-            "runs": [{**{k: r[k] for k in ("id", "bot", "title", "status", "parent", "created")}, "why": flows.why(r)} for r in w.store.runs()],
+            "runs": recent(w),
             "waiting": [{**r, "busy": flows.busy(w, r["id"])} for r in w.store.runs("waiting", 100)],
             "outbox": [{**o, "with_music": music_api.without_music(w, o)} for o in w.store.outbox()], "dry_run": not config.live_media()}
 
@@ -349,7 +362,8 @@ def get_run(ws: str, run_id: int):
     run = w.store.run(run_id)
     if not run:
         raise LookupError("Run not found.")
-    return {**run, "busy": flows.busy(w, run_id), "retry_settable": w.bot(run["bot"]).get("retry_settable", {})}
+    b = w.bot(run["bot"])
+    return {**run, **flows.progress(run, b), "busy": flows.busy(w, run_id), "retry_settable": b.get("retry_settable", {})}
 
 
 @app.post("/api/ws/{ws}/runs/{run_id}/items/{item}/{action}")
@@ -751,7 +765,7 @@ def slots(w) -> dict[str, dict]:
     for b in w.bots():
         for slot in b.get("model_slots", []):
             names = [x["name"] for x in w.bots() if slot in x.get("model_slots", [])]  # story styles share the model of a cost mode
-            out[slot] = {"label": "Video maker (single_take)" if slot == "single_take" else f"{' and '.join(names)}, {slot} mode", "audio": slot in ("single_take", "video"),
+            out[slot] = {"label": "Single clip" if slot == "single_take" else f"{' and '.join(names)}, {slot} mode", "audio": slot in ("single_take", "video"),
                          **flows.video_choice(w, slot)}
     return out
 

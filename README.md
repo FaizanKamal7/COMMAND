@@ -29,7 +29,7 @@ The permissions are checked in the app each time a bot uses the AI, products, st
 ## Make videos
 
 1. **Business** page: write your business name, style and story themes, and add photos of your real product.
-2. **Bots > Video maker**: choose how to make the video, then press Run bot.
+2. **Video maker > Single clip**: choose how to make the video, then press Create video.
 
 | Way | Cost per video | What you do |
 |---|---|---|
@@ -37,7 +37,7 @@ The permissions are checked in the app each time a bot uses the AI, products, st
 | Moving photo | about $0.09 | Only approve. The picture moves slowly, people in it do not |
 
 The text on screen and the end card are added on this computer for free. Nothing is paid before you approve the idea.
-To get a new idea on its own every few days, open the Map, choose Video maker and set the number of days. The app must be running.
+To get a new idea on its own every few days, open the Map, choose Video maker, then the kind of video, and set the number of days. The app must be running.
 The prepared ideas are in `workspaces/engraving/ideas.py`.
 
 ## Edit a finished video
@@ -65,16 +65,18 @@ Every kind of video is a **style**: one folder in `workspaces/engraving/styles/`
 
 | Style | What it makes |
 |---|---|
-| `single_take` | The Video maker above: a front picture (2 s), an engraving picture that becomes a clip as long as the spoken line, three lines of text. Pictures are checked and remade up to twice. |
+| `single_take` | **Single clip**, described above: a front picture (2 s), an engraving picture that becomes a clip as long as the spoken line, three lines of text. Pictures are checked and remade up to twice. |
 | `story_gift` | **Story video**: a 22-30 s gift story in 7 scenes (hook, problem, discovery, product, engraving, reaction, payoff) with German voiceover, word-by-word captions and an end card. |
 | `ugc_story` | **UGC story**: a 25-35 s story for any product, from a template: gift story, everyday carry or maker process. Paid runs are on. |
 | `brand_ad` | **Branded ad**: a premium commercial of about 15 s for any product: opening, gift, engraving, change, hero. Real clips with their own sound, music, short texts, no voiceover. |
 | `strap_swap_asmr`, `pov_text_only`, `unboxing` | Ideas for later. Only a description, no bot yet. |
 
-### Create an ad: the type, then the product
+### Video maker: the kind of video, then the product
 
-The page **Create ad** is the shortest way to a new ad: choose the type of ad (branded, or one of the UGC stories), then the product,
-then the few details of this type, and press **Create ad**. It shows about what the ad costs. The app asks you at every step.
+The page **Video maker** holds every kind of video: branded commercial, UGC story, single clip and story video. Choose the kind, then the
+product and the few details, and press **Create video**. It shows about what the video costs, if that is known. The app asks you at every step.
+Every run has a number, for example #12. It is at the top of the run, in every list, and in the strip at the top of every page while the run
+is working or waits for you.
 
 A **branded ad** needs a product with at least two photos and an approved cast of the kind Couple. You approve the plan (engraving, German
 texts, every prompt), the five pictures, the five clips and the finished ad. Nothing is paid before the plan is approved. With Veo 3.1 Lite it
@@ -90,7 +92,7 @@ The types of ad are data in `workspaces/engraving/styles/brand_ad/style.yaml`: c
    straps with at least two photos.
 2. **Catalog** page: create a cast (for example `cast_couple_30s_01`), make or upload a front portrait and a half-body
    shot of each person, approve every picture, then approve the cast.
-3. **Bots > Story video**: choose a cost mode and press Run bot. You then approve, in this order: the experiment
+3. **Video maker > Story video**: choose a cost mode and press Create video. You then approve, in this order: the experiment
    (angle, hook, tone, occasion, cast, strap), the script, each scene picture, the voice, each clip and its start
    point, and the final video. Only then does it go to the Outbox. Post it by hand with TikTok's AI label on.
 4. **Experiments** page: after posting, enter views, watch time, likes, comments, shares and saves. The next
@@ -117,7 +119,7 @@ nachgestellt" is always on screen; the end card always says "Nur das Armband –
    straps also needs its size, where the engraving goes, how it looks and how the product is held.
 2. **Catalog > Real footage**: add your own videos and photos (laser, hands, box, finished engraving). Film upright. They are
    used before AI pictures. With a finished engraving, write its exact text: the script then uses the same words.
-3. **Bots > UGC story**. The cost mode `video` is chosen first: every picture becomes a real video clip, and in the
+3. **Video maker > UGC story**. The cost mode `video` is chosen first: every picture becomes a real video clip, and in the
    first scene the person says the line with moving lips. It costs about $2 with Veo 3.1 Lite. `stills_only` makes moving pictures
    without any video clip (about $0.70). With `DRY_RUN=1` everything is a free placeholder.
    `dry_run_only: true` in the style's `style.yaml` locks paid runs again.
@@ -150,16 +152,16 @@ The video model of each cost mode is shared with Story video (Settings page).
 
 ### Choose the video model
 
-- **Settings** page: the default model and resolution for the Video maker and for each cost mode of Story video, and the
+- **Settings** page: the default model and resolution for the Single clip and for each cost mode of Story video, and the
   keys. **Compare models** page: one picture and one motion text, made by two or three models next to each other.
 - Story video: choose another model for one clip at the voice step (before it is paid) or when you make a clip again.
 - Every option shows the price for exactly this clip. The paid length is the scene plus 0.5 s, rounded up to a length the
-  model can make. In the Video maker the length follows the spoken line.
+  model can make. In a Single clip the length follows the spoken line.
 - Prices come from OpenRouter once a day; `VIDEO_MODELS` in `app/config.py` is the fallback table and the list of models.
   The ledger stores the real cost. fal.ai names no cost, so there the estimate is booked and marked.
 - Clips of Story video have no sound. For a quiet room sound, put free audio files (MP3, WAV, M4A, OGG, FLAC) into
   `data/files/engraving/sfx/ambience/`. Each video uses one of them; with an empty folder there is none.
-- The Video maker only offers models that make sound, because the video model speaks the narrator.
+- The Single clip only offers models that make sound, because the video model speaks the narrator.
 - If the app stops while a clip is being made, press "Try this step again" or "Make again" without changing anything: the
   same job is picked up and not paid twice.
 
@@ -241,7 +243,7 @@ Costs on screen are estimates from the prices in `app/config.py`. A bot can go s
 | `workspaces/engraving/bots.py` | The engraving bots, their steps and prompts |
 | `app/bots.py` | Workspaces, the manager and the bots you make on screen |
 | `app/flows.py` | Runs the bots and checks permissions and budgets |
-| `workspaces/engraving/video.py` | The Video maker (single_take) and its steps |
+| `workspaces/engraving/video.py` | The Single clip (single_take) and its steps |
 | `workspaces/engraving/styles/` | One folder per video style |
 | `workspaces/engraving/catalog.py` | Straps (`products.yaml` on the data volume) and the cast library |
 | `workspaces/engraving/realism.py`, `qc.py`, `compliance.py`, `experiments.py` | Prompt rules, picture checks, text rules, experiment picker |

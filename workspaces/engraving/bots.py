@@ -10,7 +10,7 @@ from app.flows import Blocked
 
 from . import catalog, experiments, footage  # noqa: F401  (used by the Catalog and Experiments pages)
 
-# Video styles: one folder each in styles/. single_take is the original Video maker.
+# Video styles: one folder each in styles/. single_take (Single clip) was the first one.
 STYLES = styles.load(Path(__file__).parent / "styles", f"{__package__}.styles")
 
 NAME = "Engraving business"

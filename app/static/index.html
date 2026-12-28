@@ -6,49 +6,80 @@
 <title>Bot Control</title>
 <link rel="icon" href="data:,">
 <style>
-:root{--bg:#e6ebea;--panel:#f7f9f8;--ink:#16211f;--soft:#566461;--line:#c3cdca;
- --data:#4b6172;--ai:#0f6f73;--rule:#5d5a8a;--human:#9a5b00;--out:#2f6b3a;--bot:#0f6f73;--boss:#16211f;--bad:#a3271f;
- --head:"Bahnschrift","DIN Alternate","Barlow Condensed","Segoe UI",sans-serif;--body:"Segoe UI",system-ui,sans-serif}
+:root{--bg:#f3f5f6;--panel:#fff;--ink:#14201e;--soft:#5a6866;--line:#dfe5e4;--fill:#eef2f1;
+ --data:#4b6172;--ai:#0b7377;--rule:#5d5a8a;--human:#9a5b00;--out:#2f6b3a;--bot:#0b7377;--boss:#14201e;--bad:#a3271f;
+ --shadow:0 1px 2px rgb(20 32 30/.05),0 4px 14px rgb(20 32 30/.05);
+ --head:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;--body:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--body)}
+html{scrollbar-gutter:stable}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--body);display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh}
 button,input,textarea,select{font:inherit;color:inherit}
-h1,h2,h3{font-family:var(--head);font-weight:600;line-height:1.2;margin:0}
-h1{font-size:20px}h2{font-size:24px}h3{font-size:17px}
-header{background:var(--ink);color:#eef3f1;display:flex;gap:8px 28px;align-items:center;padding:12px 24px;flex-wrap:wrap}
-nav{display:flex;gap:4px;flex-wrap:wrap}
-nav button{background:none;border:0;border-radius:6px;padding:7px 13px;color:#b9c7c3;cursor:pointer}
-nav button[aria-current=page]{background:#2c3b38;color:#fff}
-.count{background:#f0b24a;color:#16211f;border-radius:9px;padding:0 7px;margin-left:6px;font-size:13px;font-weight:600}
-#mode{margin-left:auto;font-size:14px;color:#b9c7c3;text-align:right}#mode small{display:block;font-size:12px;margin-top:2px}
-main{max-width:1320px;margin:0 auto;padding:24px}
+h1,h2,h3{font-family:var(--head);font-weight:650;line-height:1.25;margin:0;letter-spacing:-.01em}
+h1{font-size:18px}h2{font-size:25px}h3{font-size:17px}
+#side{background:#14201e;color:#e9efed;padding:18px 12px;display:flex;flex-direction:column;gap:14px;position:sticky;top:0;height:100vh;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#3c4c49 transparent}
+.brand{display:flex;justify-content:space-between;align-items:center;padding:0 10px}
+#menu{display:none;background:#263633;border:0;border-radius:8px;padding:7px 14px;color:#fff;cursor:pointer}
+#side select{min-height:38px;margin:0;background:#22312e;color:#fff;border-color:#3c4c49;padding:6px 10px;border-radius:9px}
+nav{display:grid;gap:2px}
+nav p{margin:12px 10px 3px;font-size:12px;color:#8fa09c}
+nav button{display:flex;align-items:center;gap:11px;width:100%;text-align:left;background:none;border:0;border-radius:9px;padding:7px 10px;color:#c5d0cd;cursor:pointer;transition:background .12s,color .12s}
+nav button:hover{background:#1f2e2b;color:#fff}
+nav button[aria-current=page]{background:#2b3d39;color:#fff;font-weight:600}
+nav svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.count{background:#f0b24a;color:#14201e;border-radius:9px;padding:0 7px;margin-left:auto;font-size:13px;font-weight:600}
+#mode{margin-top:auto;padding:12px 10px 0;font-size:13px;line-height:1.45;color:#9fafab}#mode small{display:block;font-size:12px;margin-top:4px}
+#page{min-width:0}
+#active{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:8px;height:54px;padding:0 28px;background:color-mix(in srgb,var(--panel) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);font-size:14px;overflow:hidden;white-space:nowrap}
+.job{display:flex;align-items:center;gap:8px;min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:5px 13px;cursor:pointer}
+.job:hover,.job[aria-pressed=true]{border-color:var(--ai)}
+.job span:last-child{overflow:hidden;text-overflow:ellipsis;color:var(--soft)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--human);flex:none}
+.spin{width:14px;height:14px;border-radius:50%;border:2px solid color-mix(in srgb,currentColor 25%,transparent);border-top-color:currentColor;animation:spin .7s linear infinite;flex:none;display:inline-block}
+.job .spin{color:var(--ai)}
+@keyframes spin{to{transform:rotate(1turn)}}
+/* one line at the top while the page waits for the server */
+#bar{position:fixed;z-index:20;top:0;left:0;height:3px;width:100%;pointer-events:none;opacity:0;transition:opacity .2s;overflow:hidden}
+#bar.on{opacity:1}#bar::after{content:"";position:absolute;inset:0;width:35%;background:#f0b24a;border-radius:3px;animation:slide 1s ease-in-out infinite}
+@keyframes slide{from{left:-35%}to{left:100%}}
+.skel{border-radius:12px;background:linear-gradient(90deg,#e6ebea 25%,#f1f4f3 45%,#e6ebea 65%);background-size:300% 100%;animation:skel 1.3s linear infinite}
+@keyframes skel{from{background-position:100% 0}to{background-position:0 0}}
+.loading{display:flex;align-items:center;gap:12px;margin-bottom:20px;font-size:17px;font-weight:600}.loading .spin{width:20px;height:20px;color:var(--ai)}
+#main.enter{animation:enter .18s ease-out}
+@keyframes enter{from{opacity:0;transform:translateY(5px)}}
+.busy{pointer-events:none}.btn.busy{position:relative;color:transparent!important}
+.btn.busy::after{content:"";position:absolute;inset:0;margin:auto;width:15px;height:15px;border-radius:50%;border:2px solid #9aa9a6;border-top-color:var(--ink);animation:spin .7s linear infinite}
+.btn.go.busy::after{border-color:rgb(255 255 255/.4);border-top-color:#fff}
+form.busy{opacity:.6}
+main{max-width:1320px;margin:0 auto;padding:26px 28px 48px}
 .muted{color:var(--soft)}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px;min-width:0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;min-width:0;box-shadow:var(--shadow)}
 .picker{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
-.picker button,.btn{background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:8px 15px;cursor:pointer}
+.picker button,.btn{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:8px 15px;cursor:pointer;transition:background .12s,border-color .12s}
 .picker button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
 .btn.go{background:var(--ai);border-color:var(--ai);color:#fff;font-weight:600}
-.btn:hover{filter:brightness(.95)}.btn:disabled{opacity:.5;cursor:default}
+.btn:hover,.picker button:hover{border-color:#9fb0ac;background:var(--fill)}.btn.go:hover{background:#095f62;border-color:#095f62}.picker button[aria-pressed=true]:hover{background:var(--ink)}.btn:disabled{opacity:.5;cursor:default}
 :focus-visible{outline:3px solid #f0b24a;outline-offset:2px}
 [hidden]{display:none!important}
 label{display:block;font-size:14px;font-weight:600}
-input,textarea,select{width:100%;margin-top:4px;border:1px solid #93a19d;border-radius:6px;background:#fff;padding:8px 10px;font-weight:400}
+input,textarea,select{width:100%;margin-top:4px;border:1px solid #a5b2af;border-radius:9px;background:#fff;padding:8px 10px;font-weight:400}
 textarea{display:block;resize:vertical;min-height:64px}input,select{display:block;min-height:42px}
 #start{display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap;margin:14px 0 18px}
 #start label{flex:1 1 220px}#start label.wide{flex:2 1 340px}#start textarea{min-height:42px;height:42px}
-.canvas-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.canvas-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:var(--panel);box-shadow:var(--shadow)}
 .canvas{position:relative;margin:0 auto}
 .canvas svg.edges{position:absolute;inset:0;width:100%;height:100%}
-.edge{fill:none;stroke:#b4c0bd;stroke-width:2}
+.edge{fill:none;stroke:#cbd5d2;stroke-width:2;stroke-linejoin:round}
 .edge.on{stroke:var(--ink)}
 .edge.live{stroke:var(--ai);stroke-width:3;stroke-dasharray:7 6;animation:run .6s linear infinite}
 @keyframes run{to{stroke-dashoffset:-13}}
-.node{position:absolute;width:140px;height:78px;text-align:left;background:#fff;border:1.5px solid var(--k);border-radius:9px;padding:9px 11px;cursor:pointer;color:var(--ink);line-height:1.25}
-.node .kind{display:block;font-size:12px;color:var(--k);font-weight:600;margin-bottom:3px}
-.node b{font:600 15px/1.2 var(--head)}
-.node .state{position:absolute;right:9px;top:8px;font-size:12px;font-weight:600}
+.node{position:absolute;width:140px;height:78px;text-align:left;background:#fff;border:1.5px solid color-mix(in srgb,var(--k) 45%,#fff);border-radius:11px;padding:9px 11px;cursor:pointer;color:var(--ink);line-height:1.25;transition:box-shadow .12s,background .2s}
+button.node:hover{box-shadow:0 2px 10px rgb(20 32 30/.13)}
+.node .kind{display:block;font-size:12px;color:var(--k);font-weight:600;margin-bottom:4px}
+.node b{font:600 14.5px/1.22 var(--head)}
+.node .state{position:absolute;right:9px;top:8px;font-size:12px;font-weight:600;color:var(--k)}
 .node[aria-pressed=true]{box-shadow:0 0 0 3px color-mix(in srgb,var(--k) 30%,transparent)}
 .node.done{background:color-mix(in srgb,var(--k) 12%,#fff)}
-.node.running,.node.waiting{background:var(--k);color:#fff}.node.running .kind,.node.waiting .kind{color:#fff}
+.node.running,.node.waiting{background:var(--k);color:#fff}.node.running .kind,.node.waiting .kind,.node.running .state,.node.waiting .state{color:#fff}
 .node.blocked,.node.failed,.node.rejected{--k:var(--bad)!important;background:#fbeae8}
 .node.skipped{opacity:.42;border-style:dashed}
 .legend{display:flex;gap:6px 18px;flex-wrap:wrap;font-size:14px;margin:12px 2px 20px}
@@ -58,29 +89,28 @@ dl{margin:12px 0 0;display:grid;grid-template-columns:max-content minmax(0,1fr);
 dt{color:var(--soft)}dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
 .runs{list-style:none;margin:10px 0 0;padding:0}
 .runs button{width:100%;display:flex;justify-content:space-between;gap:10px;background:none;border:0;border-top:1px solid var(--line);padding:9px 4px;cursor:pointer;text-align:left}
-.runs button:hover,.runs button[aria-pressed=true]{background:#e6ebea}
-.runs span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.runs button:hover,.runs button[aria-pressed=true]{background:var(--fill)}
+.runs button>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.num{font-weight:700;font-variant-numeric:tabular-nums}
 .runs .badge{white-space:normal;overflow-wrap:anywhere}
 .st{font-size:14px;font-weight:600;white-space:nowrap}
 .st.waiting{color:var(--human)}.st.done{color:var(--out)}.st.blocked,.st.failed,.st.rejected{color:var(--bad)}.st.running{color:var(--ai)}
 .stack{display:grid;gap:16px}
 .card label{margin-top:12px}.card .row{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
 .warn{background:#fdf0d8;border:1px solid #dcb565;border-radius:7px;padding:9px 13px;margin:12px 0 0}
-.quote{background:#e6ebea;border-radius:7px;padding:10px 13px;margin:12px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.quote{background:var(--fill);border-radius:9px;padding:10px 13px;margin:12px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
 .proof{display:block;width:100%;max-width:400px;margin-top:12px}
 .out pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;margin:10px 0 0}
 .out.done{opacity:.55}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px 16px;margin-top:12px;align-items:end}
 .grid .full{grid-column:1/-1}
 .head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:18px}.head p{margin:4px 0 0}
-#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:8px;padding:11px 18px;max-width:90vw}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:8px;padding:11px 18px;max-width:90vw;z-index:30;box-shadow:0 6px 24px rgb(0 0 0/.25)}
 #toast.bad{background:var(--bad)}
-@media(max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}main{padding:16px}#mode{margin-left:0;text-align:left}}
-@media(prefers-reduced-motion:reduce){.edge.live{animation:none}}
-header select{width:auto;min-height:36px;margin:0;background:#2c3b38;color:#fff;border-color:#4a5c58;padding:5px 10px}
-.host{border:2px solid var(--ink);border-radius:12px;background:var(--panel);margin-top:16px}
-.host>p{margin:0;background:var(--ink);color:#eef3f1;padding:8px 16px;border-radius:9px 9px 0 0;display:flex;gap:4px 22px;flex-wrap:wrap}
-.host .canvas-wrap{border:0}
+@media(prefers-reduced-motion:reduce){.edge.live,#main.enter,.skel{animation:none}}
+.host{border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);background:var(--panel);margin-top:16px}
+.host>p{margin:0;background:var(--ink);color:#eef3f1;padding:9px 18px;border-radius:13px 13px 0 0;display:flex;gap:4px 22px;flex-wrap:wrap}
+.host .canvas-wrap{border:0;box-shadow:none}
 .colhead{position:absolute;top:14px;font-size:14px;font-weight:600;color:var(--soft)}
 .map .node{width:210px;height:72px}
 .map .edge.dim{opacity:.25}
@@ -101,14 +131,25 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .steps{margin:8px 0 0;padding-left:22px}.steps li{padding:4px 0}
 a.btn{text-decoration:none;color:inherit;display:inline-block}
 .link{background:none;border:0;padding:0;text-decoration:underline;cursor:pointer;color:var(--ai)}
-.canvas.wide .node{width:122px;padding:9px}.canvas.wide .node b{font-size:14px}
+.types{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-bottom:18px}
+.types button{background:var(--panel);border:1.5px solid var(--line);border-radius:14px;padding:15px 17px;text-align:left;cursor:pointer;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:5px;transition:border-color .12s}
+.types button:hover{border-color:#9fb0ac}.types button[aria-pressed=true]{border-color:var(--ai);box-shadow:0 0 0 3px color-mix(in srgb,var(--ai) 16%,transparent)}
+.types b{font:650 16px/1.25 var(--head)}.types span{font-size:14px;line-height:1.4;color:var(--soft)}
+.runhead{background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:16px 20px;margin-bottom:16px}
+.runhead .top{display:flex;gap:10px 18px;align-items:center;flex-wrap:wrap}.runhead .top>div{flex:1 1 280px;min-width:0}
+.runhead .big{font:700 23px/1 var(--head);background:var(--ink);color:#fff;border-radius:10px;padding:11px 14px;font-variant-numeric:tabular-nums}
+.runhead p{margin:2px 0 0;overflow-wrap:anywhere}
+.pill{display:inline-flex;align-items:center;gap:7px;border-radius:16px;padding:5px 13px;font-size:14px;font-weight:600;background:var(--fill);color:var(--soft)}
+.pill.running{background:#dcf0f0;color:#085c5f}.pill.waiting{background:#fdf0d8;color:#7a4b00}.pill.done{background:#d9eedd;color:var(--out)}.pill.blocked,.pill.failed,.pill.rejected{background:#fbeae8;color:var(--bad)}
+.meter{height:7px;border-radius:4px;background:#e3e9e8;overflow:hidden;margin-top:14px}.meter i{display:block;height:100%;border-radius:4px;background:var(--ai);transition:width .4s}
+.meter.waiting i{background:#c98412}.meter.done i{background:var(--out)}.meter.blocked i,.meter.failed i,.meter.rejected i{background:var(--bad)}
 .runs .when{display:block;font-size:13px;color:var(--soft)}
 .videos{display:grid;grid-template-columns:minmax(200px,300px) minmax(0,1fr);gap:16px;align-items:start}@media(max-width:800px){.videos{grid-template-columns:1fr}}
 .videos .shot{max-height:560px;max-width:100%;margin-top:10px}.vlist{display:grid;gap:6px;margin-top:10px}.vlist button{display:block;width:100%;text-align:left;background:none;border:1px solid var(--line);border-radius:7px;padding:8px 10px;font:inherit;color:inherit;cursor:pointer}.vlist button[aria-current]{border-color:var(--ai);font-weight:600}.vlist .when{display:block;font-weight:400}
 .gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}
 .gallery .panel{padding:14px}.gallery .shot{margin-top:8px;width:100%;max-height:440px;object-fit:contain}
 .gallery details{margin-top:8px;font-size:14px}.gallery summary{cursor:pointer;color:var(--ai)}
-.gallery pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.45 var(--body);margin:6px 0 0;background:#e6ebea;border-radius:6px;padding:8px}
+.gallery pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.45 var(--body);margin:6px 0 0;background:var(--fill);border-radius:6px;padding:8px}
 .rate{display:flex;gap:8px;margin-top:10px}.rate .btn{padding:6px 12px}.rate .btn[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
 .tag{display:inline-block;font-size:12px;font-weight:600;border-radius:5px;padding:1px 7px;background:#dfe6e4;margin-right:6px}
 .tag.good{background:#d9eedd;color:var(--out)}.tag.bad{background:#fbeae8;color:var(--bad)}
@@ -120,52 +161,95 @@ a.btn{text-decoration:none;color:inherit;display:inline-block}
 .board .shot{max-height:340px;width:100%;object-fit:contain;margin-top:8px}
 .board textarea{min-height:90px;font-size:14px}.board .row{margin-top:8px}.board .btn{padding:6px 11px}
 .badge{display:block;font-size:13px;border-radius:5px;padding:3px 8px;margin-top:6px}
-.badge.ok{background:#d9eedd;color:var(--out)}.badge.warn{background:#fdf0d8;color:#7a4b00}.badge.bad{background:#fbeae8;color:var(--bad)}.badge.info{background:#e6ebea;color:var(--soft)}
+.badge.ok{background:#d9eedd;color:var(--out)}.badge.warn{background:#fdf0d8;color:#7a4b00}.badge.bad{background:#fbeae8;color:var(--bad)}.badge.info{background:var(--fill);color:var(--soft)}
 audio{width:100%;margin-top:8px}
 .inline{display:flex;gap:8px;align-items:center;font-weight:400}.inline input{width:auto;min-height:0;margin:0}
 .cast{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-top:10px}
 .pic{display:flex;gap:10px;flex-wrap:wrap}.pic figure{margin:0;width:140px}.pic img{width:140px;height:220px;object-fit:cover;border-radius:8px;background:#dfe6e4;display:block}
 .pic .empty{width:140px;height:220px;border:1.5px dashed #93a19d;border-radius:8px;display:grid;place-items:center;color:var(--soft);font-size:13px;text-align:center}
 .stats input{width:84px;min-height:34px;padding:4px 6px}
+@media(max-width:1080px){.cols{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:860px){body{display:block}#side{position:static;height:auto;padding:12px 14px;gap:10px}#menu{display:block}#side:not(.open) nav,#side:not(.open) #mode{display:none}
+ main{padding:18px 16px 40px}#active{padding:0 16px}}
 </style>
 </head>
 <body>
-<header><h1>Bot Control</h1><select id="ws" aria-label="Workspace"></select><nav id="nav" aria-label="Main"></nav><span id="mode"></span></header>
-<main id="main"></main>
+<div id="bar" aria-hidden="true"></div>
+<aside id="side"><div class="brand"><h1>Bot Control</h1><button id="menu" type="button" aria-expanded="false" aria-controls="nav">Menu</button></div>
+<select id="ws" aria-label="Workspace"></select><nav id="nav" aria-label="Main"></nav><div id="mode"></div></aside>
+<div id="page"><div id="active" role="region" aria-label="Work in progress"></div><main id="main"></main></div>
 <div id="toast" role="status" hidden></div>
 <script>
 const KIND={data:'Your data',ai:'AI',rule:'Check',human:'You',out:'Result'};
 const STATUS={idle:'',running:'Running',done:'Done',waiting:'Waiting',blocked:'Stopped',failed:'Error',rejected:'Rejected',skipped:'Not needed'};
-const S={tab:'map',ws:null,sys:null,data:null,bot:'manager',run:null,node:null,edit:null,form:null};
+const S={tab:'map',ws:null,sys:null,data:null,bot:'manager',run:null,node:null,edit:null,form:null,last:{}};
 const $=q=>document.querySelector(q);
 // Text goes in as text nodes, so a customer message can never run as code.
 function el(tag,props={},...kids){const e=document.createElement(tag);
   for(const[k,v]of Object.entries(props)){if(v==null||v===false)continue;
     if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else if(k==='class')e.className=v;else if(k==='value')e.value=v;else e.setAttribute(k,v===true?'':v)}
   e.append(...kids.flat().filter(k=>k!=null&&k!==false));return e}
-async function api(path,body){let r;
+// The line at the top is on while a request that you caused is open. quiet: a request the page makes on its own.
+let inFlight=0,barTimer;function waiting(n){inFlight+=n;clearTimeout(barTimer);if(inFlight)barTimer=setTimeout(()=>$('#bar').classList.add('on'),120);else $('#bar').classList.remove('on')}
+async function api(path,body,quiet){if(!quiet)waiting(1);try{return await call(path,body)}finally{if(!quiet)waiting(-1)}}
+async function call(path,body){let r;
   try{r=await fetch('/api/'+path,body?{method:'POST',headers:{'Content-Type':'application/json','X-App':'1'},body:JSON.stringify(body)}:{})}
   catch{throw Error('The app is not running. Start it again with start.bat.')}
   const j=await r.json().catch(()=>({}));
   if(!r.ok){const d=j.detail;throw Error(Array.isArray(d)?d.map(x=>x.loc.at(-1).replaceAll('_',' ')+': '+x.msg).join('. '):d||'The server did not answer.')}
   return j}
-const W=(path,body)=>api(`ws/${S.ws}`+(path?'/'+path:''),body);
+const W=(path,body,quiet)=>api(`ws/${S.ws}`+(path?'/'+path:''),body,quiet);
 let tt;function toast(m,bad){const t=$('#toast');t.textContent=m;t.className=bad?'bad':'';t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,bad?7000:3000)}
-const safe=fn=>async(...a)=>{try{await fn(...a)}catch(e){toast(e.message,true)}};
-async function load(){S.sys=await api('system');if(!S.sys.workspaces.some(w=>w.id===S.ws))S.ws=S.sys.workspaces[0].id;S.data=await W();if(!bot())S.bot='manager';
-  if(S.tab==='history')S.hist=await W('history');if(S.tab==='videos')S.vids=await W('videos');if(S.tab==='catalog')S.cat=await W('catalog');if(S.tab==='experiments')S.exp=await W('experiments');
-  if(S.tab==='settings'){S.keys=(await api('keys')).keys;S.models=space().has_styles?await W('models'):null}
-  if(S.tab==='music')S.mus=await W('music');
-  if(S.tab==='compare'){S.cmp=(await W('compare')).comparisons;await quoteCompare()}}
+// Every button shows that it is working and cannot be pressed twice.
+const safe=fn=>async(...a)=>{const e=a[0]instanceof Event?a[0]:null,b=e&&(e.submitter||(e.currentTarget instanceof HTMLButtonElement?e.currentTarget:null));
+  if(b?.classList.contains('busy')){e.preventDefault();return}
+  b?.classList.add('busy');try{await fn(...a)}catch(e){toast(e.message,true)}finally{b?.classList.remove('busy')}};
+// Put new content into a box and keep the keyboard focus on the same button.
+function swap(box,kids){const k=box.contains(document.activeElement)&&document.activeElement.dataset.k;box.replaceChildren(...kids.flat().filter(Boolean));
+  if(k)[...box.querySelectorAll('[data-k]')].find(x=>x.dataset.k===k)?.focus({preventScroll:true})}
+// Read everything the open page needs, in parallel.
+async function load(quiet){const tab=S.tab,first=!S.sys;if(first){S.sys=await api('system');if(!S.sys.workspaces.some(w=>w.id===S.ws))S.ws=S.sys.workspaces[0].id}
+  const ws=S.ws,into=(k,path,pick=x=>x)=>W(path,null,quiet).then(x=>()=>{S[k]=pick(x)}),styled=space()?.has_styles;
+  const jobs=[W('',null,quiet).then(x=>()=>{S.data=x})];if(!first)jobs.push(api('system',null,quiet).then(x=>()=>{S.sys=x}));
+  const more={history:['hist'],videos:['vids'],catalog:['cat'],experiments:['exp'],music:['mus']}[tab];if(more)jobs.push(into(more[0],tab));
+  if(tab==='settings')jobs.push(api('keys').then(x=>()=>{S.keys=x.keys}),styled?into('models','models'):()=>{S.models=null});
+  if(tab==='compare')jobs.push(into('cmp','compare',x=>x.comparisons),quoteCompare());
+  const done=await Promise.all(jobs);if(S.ws!==ws)return;for(const put of done)put?.();
+  if(S.tab==='video'&&!bot()?.style)S.bot=videoBots()[0]?.id||'manager';if(!bot()||S.tab==='bots'&&bot().style)S.bot='manager'}
 const bot=(id=S.bot)=>S.data.bots.find(b=>b.id===id),space=()=>S.sys.workspaces.find(w=>w.id===S.ws),money=x=>'$'+x.toFixed(x&&x<.1?4:2);
-const go=(tab,more={})=>safe(async()=>{Object.assign(S,{tab,edit:null,form:null},more);await load();draw();if(tab==='compare')followCompare()})();
-function drawNav(){const w=S.data.waiting.length,o=S.data.outbox.filter(x=>!x.done).length;
+// All bots with a video style are one thing for you: the Video maker. The kinds with their own list of ads come first.
+const videoBots=()=>S.data.bots.filter(b=>b.style).sort((a,b)=>(b.ad_types.length>0)-(a.ad_types.length>0));
+const tabOf=id=>bot(id)?.style?'video':'bots',onBot=()=>S.tab==='bots'||S.tab==='video',openBot=id=>go(tabOf(id),{bot:id});
+// visit counts what you opened: an answer that comes late never replaces the page you are on now.
+let visit=0;
+async function go(tab,more={}){const n=++visit;Object.assign(S,{tab,edit:null,form:null,run:null,node:null,opening:0},more);closeMenu();
+  let t;if(S.data){drawNav();drawActive();t=setTimeout(()=>{if(n===visit)$('#main').replaceChildren(...loading('Loading '+(TABS[tab]?.[0]||'')+'…'))},120)}
+  try{await load()}catch(e){clearTimeout(t);if(n===visit)$('#main').replaceChildren(...broken(e,()=>go(tab,more)));return}
+  clearTimeout(t);if(n!==visit)return;draw(true);scrollTo(0,0);if(tab==='compare')followCompare()}
+const loading=(text,head)=>[head||el('div',{class:'loading',role:'status'},el('span',{class:'spin'}),text),el('div',{class:'skel',style:'height:190px;margin-bottom:16px'}),el('div',{class:'skel',style:'height:280px'})];
+const broken=(e,again)=>[el('section',{class:'panel'},el('h3',{},'This page could not be opened'),el('p',{},e.message),el('button',{class:'btn go',onclick:again},'Try again'))];
+const TABS={map:['Map','M4 6l5-2 6 2 5-2v14l-5 2-6-2-5 2zM9 4v14M15 6v14'],video:['Video maker','M4 6h11v12H4zM15 10l5-3v10l-5-3'],bots:['Bots','M5 9h14v10H5zM12 5v4M9 13v2M15 13v2'],approvals:['Approvals','M5 12l5 5L20 7'],outbox:['Outbox','M4 13v6h16v-6M12 15V4M8 8l4-4 4 4'],
+  videos:['Finished videos','M4 5h16v14H4zM10 9l5 3-5 3z'],history:['History','M12 7v5l3 2M4 12a8 8 0 1 0 3-6M4 4v4h4'],catalog:['Catalog','M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8'],music:['Music','M9 18V6l10-2v12M9 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 16a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z'],
+  experiments:['Experiments','M10 4v6l-5 9h14l-5-9V4M8 4h8'],compare:['Compare models','M5 5h6v14H5zM13 5h6v14h-6z'],business:['Business','M4 9l2-5h12l2 5M5 9v11h14V9M4 9h16M10 20v-6h4v6'],products:['Products','M4 12V4h8l8 8-8 8zM8 8h.01'],
+  settings:['Settings','M4 7h9M17 7h3M4 17h3M11 17h9M13 7a2 2 0 1 0 4 0 2 2 0 0 0-4 0zM7 17a2 2 0 1 0 4 0 2 2 0 0 0-4 0z'],system:['System','M4 5h16v11H4zM9 20h6M12 16v4']};
+function icon(d){const s=wires(),p=document.createElementNS(NS,'path');s.removeAttribute('class');s.setAttribute('viewBox','0 0 24 24');p.setAttribute('d',d);s.append(p);return s}
+function closeMenu(){$('#side').classList.remove('open');$('#menu').setAttribute('aria-expanded','false')}
+function drawNav(){const n={approvals:S.data.waiting.length,outbox:S.data.outbox.filter(x=>!x.done).length},st=space()?.has_styles,pr=space()?.has_products;
   $('#ws').replaceChildren(...S.sys.workspaces.map(x=>el('option',{value:x.id},x.name)),el('option',{value:''},'New workspace…'));$('#ws').value=S.ws;
-  $('#nav').replaceChildren(...[['map','Map'],adTypes().length&&['create','Create ad'],['business','Business'],['bots','Bots'],['approvals','Approvals',w],['outbox','Outbox',o],['videos','Videos'],['history','History'],space().has_products&&['products','Products'],space().has_styles&&['catalog','Catalog'],space().has_styles&&['music','Music'],space().has_styles&&['experiments','Experiments'],space().has_styles&&['compare','Compare models'],['settings','Settings'],['system','System']].filter(Boolean).map(([id,l,n])=>
-    el('button',{'aria-current':S.tab===id&&'page',onclick:()=>go(id)},l,n?el('span',{class:'count'},String(n)):null)));
+  const group=(title,...ids)=>{ids=ids.filter(Boolean);return ids.length?[title?el('p',{},title):null,...ids.map(id=>el('button',{'data-k':id,'aria-current':S.tab===id&&'page',onclick:()=>go(id)},icon(TABS[id][1]),TABS[id][0],n[id]?el('span',{class:'count'},String(n[id])):null))]:[]};
+  swap($('#nav'),[group('','map',videoBots().length&&'video','bots','approvals','outbox'),group('Library','videos','history',st&&'catalog',pr&&'products',st&&'music'),group('Test and improve',st&&'experiments',st&&'compare'),group('Setup','business','settings','system')]);
   $('#mode').replaceChildren((S.sys.host.dry_run?'DRY RUN, nothing is paid. ':'')+(S.sys.host.model?'AI writing: on':'AI writing: off')+', AI pictures and video: '+(S.sys.host.live_media?'on':'off (free placeholders)'),
     S.sys.host.deployed?el('small',{},'Last updated on '+new Date(S.sys.host.deployed*1000).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'})):'')}
-function draw(){drawNav();$('#main').replaceChildren(...({map:mapView,create:createView,business:businessView,bots:botsView,approvals:approvalsView,outbox:outboxView,history:historyView,videos:videosView,products:productsView,catalog:catalogView,experiments:experimentsView,music:musicView,compare:compareView,settings:settingsView,system:systemView,newws:newWorkspace})[S.tab]().flat().filter(Boolean))}
+// The strip at the top names every job that is running or waits for you, on every page.
+function drawActive(){const all=S.data.runs.filter(r=>['running','waiting'].includes(r.status)).sort((a,b)=>(b.status==='running')-(a.status==='running')),busy=all.filter(r=>r.status==='running').length,show=all.slice(0,innerWidth<860?1:3);
+  swap($('#active'),[el('b',{},busy?`${busy} running`:'Nothing is running'),...show.map(r=>el('button',{class:'job','data-k':'job'+r.id,'aria-pressed':String(S.run?.id===r.id||S.opening===r.id),title:`${botName(r.bot)}: ${r.title}`,onclick:safe(()=>openRun(r.id))},
+    el('span',{class:r.status==='running'?'spin':'dot'}),el('span',{class:'num'},'#'+r.id),el('span',{},`${botName(r.bot)} · ${r.status==='waiting'?'waits for you: ':''}${r.step} (${r.at}/${r.total})`))),
+    all.length>show.length?el('button',{class:'link',onclick:()=>go('approvals')},`+${all.length-show.length} more`):null]);
+  const r=S.run;document.title=onBot()&&r?`#${r.id} ${botName(r.bot)}, ${STATUS[r.status]}`:busy?`(${busy}) Bot Control`:'Bot Control'}
+function draw(enter){drawNav();drawActive();const m=$('#main');m.classList.remove('enter');
+  m.replaceChildren(...({map:mapView,video:videoView,business:businessView,bots:botsView,approvals:approvalsView,outbox:outboxView,history:historyView,videos:videosView,products:productsView,catalog:catalogView,experiments:experimentsView,music:musicView,compare:compareView,settings:settingsView,system:systemView,newws:newWorkspace})[S.tab]().flat().filter(Boolean));
+  if(enter){void m.offsetWidth;m.classList.add('enter')}
+  paintSteps();sizes.disconnect();if($('#canvas'))sizes.observe($('#canvas'))}
 // Times are stored in UTC; show them in your own time zone.
 const when=t=>t?new Date(t.replace(' ','T')+'Z').toLocaleString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'';
 const page=(h,p,...btn)=>el('div',{class:'head'},el('div',{},el('h2',{},h),el('p',{class:'muted'},p)),...btn);
@@ -190,80 +274,102 @@ function startHere(){if(!bot('videos')||S.data.outbox.some(x=>x.file))return nul
   return el('section',{class:'panel',style:'margin-bottom:16px'},el('h3',{},'Make your first video'),el('ol',{class:'steps'},
     li(!!S.data.profile.name,'Write down your business name, style and story themes.','Open Business',()=>go('business')),
     li(S.data.photos.length>0,'Add photos of your real strap, so the video shows your product.','Add photos',()=>go('business')),
-    li(false,'Let the Video maker invent a story and make the video.','Open Video maker',()=>go('bots',{bot:'videos',run:null,node:null}))))}
-function mapCanvas(){const team=S.data.bots.filter(b=>b.id!=='manager'),res=RES.filter(r=>S.data.bots.some(b=>uses(b,r[0]))),BW=210,BH=72,GAP=100,TOP=48,RH=92;
+    li(false,'Let the Video maker invent a story and make the video.','Open Video maker',()=>go('video'))))}
+function mapCanvas(){const kinds=videoBots(),team=[...(kinds.length?[{id:'video',name:'Video maker',bots:kinds}]:[]),...S.data.bots.filter(b=>b.id!=='manager'&&!b.style).map(b=>({id:b.id,name:b.name,bots:[b]}))],
+    any=(u,k)=>u.bots.reduce((n,b)=>n+b.stats[k],0),uses_=(u,r)=>u.bots.some(b=>uses(b,r)),off=u=>u.bots.every(b=>b.settings.paused),
+    state=u=>u.bots.length<2?botState(u.bots[0]):off(u)?'Paused':any(u,'running')?any(u,'running')+' running':any(u,'waiting')?any(u,'waiting')+' waiting':u.bots.length+' kinds of video',res=RES.filter(r=>S.data.bots.some(b=>uses(b,r[0]))),BW=210,BH=72,GAP=100,TOP=48,RH=92;
   const rows=Math.max(team.length,res.length,1),width=48+BW*3+GAP*2,height=TOP+rows*RH+8,mid=n=>TOP+(rows-n)*RH/2,x=[24,24+BW+GAP,24+2*(BW+GAP)],pos={};
   pos.manager=[x[0],mid(1)];team.forEach((b,i)=>pos[b.id]=[x[1],mid(team.length)+i*RH]);res.forEach((r,i)=>pos['r:'+r[0]]=[x[2],mid(res.length)+i*RH]);
   const svg=wires(),curve=(a,b)=>{const x1=a[0]+BW,y1=a[1]+BH/2,x2=b[0],y2=b[1]+BH/2,m=(x1+x2)/2;return`M${x1} ${y1}C${m} ${y1} ${m} ${y2} ${x2} ${y2}`};
-  const on=id=>S.bot===id;
-  team.forEach(b=>wire(svg,curve(pos.manager,pos[b.id]),b.stats.running?'live':on('manager')||on(b.id)?'on':'dim'));
-  team.forEach(b=>res.forEach(r=>uses(b,r[0])&&wire(svg,curve(pos[b.id],pos['r:'+r[0]]),b.stats.running&&r[0]==='ai'?'live':on(b.id)?'on':'dim')));
-  const box=(id,label,kind,state,k,click,cls='')=>el(click?'button':'div',{class:'node '+cls,'aria-pressed':click&&String(on(id)),style:`left:${pos[id][0]}px;top:${pos[id][1]}px;--k:var(--${k});${click?'':'cursor:default'}`,onclick:click},el('span',{class:'kind'},kind),el('b',{},label));
-  const pick=id=>()=>{S.bot=id;draw()},all=[bot('manager'),...team];
+  const on=id=>S.bot===id||team.some(u=>u.id===id&&u.bots.some(b=>b.id===S.bot));
+  team.forEach(b=>wire(svg,curve(pos.manager,pos[b.id]),any(b,'running')?'live':on('manager')||on(b.id)?'on':'dim'));
+  team.forEach(b=>res.forEach(r=>uses_(b,r[0])&&wire(svg,curve(pos[b.id],pos['r:'+r[0]]),any(b,'running')&&r[0]==='ai'?'live':on(b.id)?'on':'dim')));
+  const box=(id,label,kind,state,k,click,cls='')=>el(click?'button':'div',{class:'node '+cls,'data-k':click&&id,'aria-pressed':click&&String(on(id)),style:`left:${pos[id][0]}px;top:${pos[id][1]}px;--k:var(--${k});${click?'':'cursor:default'}`,onclick:click},el('span',{class:'kind'},kind),el('b',{},label));
+  const pick=u=>()=>{if(!on(u.id))S.bot=u.bots[0].id;draw();$(`#main [data-k="${u.id}"]`)?.focus({preventScroll:true})},all=[{id:'manager',name:bot('manager').name,bots:[bot('manager')]},...team];
   return el('div',{class:'canvas map',style:`width:${width}px;height:${height}px`},svg,['Takes your tasks','Do the work','What they use'].map((t,i)=>el('span',{class:'colhead',style:`left:${x[i]}px`},t)),
-    all.map(b=>box(b.id,b.name,botState(b),0,b.id==='manager'?'boss':'bot',pick(b.id),b.settings.paused?'off':'')),
+    all.map(u=>box(u.id,u.name,state(u),0,u.id==='manager'?'boss':'bot',pick(u),off(u)?'off':'')),
     res.map(r=>box('r:'+r[0],r[1],r[3](),0,r[2],null)),
     team.length?null:el('p',{class:'muted',style:`position:absolute;left:${x[1]}px;top:${mid(1)}px;width:${BW}px;margin:0`},'No bots yet. Press Add bot to create the first one.'))}
 function botCard(b){const s=b.settings,P=S.sys.permissions,can=Object.keys(P).filter(p=>b.allow.includes(p)),not=Object.keys(P).filter(p=>!b.allow.includes(p));
   const save=(more,msg)=>safe(async()=>{await W(`bots/${b.id}/settings`,{...s,...more()});await load();draw();toast(msg)});
   const every=el('input',{type:'number',min:0,max:60,value:s.every_days}),runs=el('input',{type:'number',min:0,value:s.daily_runs}),bud=el('input',{type:'number',min:0,step:'0.5',value:s.budget});
-  return[el('h3',{},b.name),el('p',{class:'muted',style:'margin:4px 0 0'},b.job),
+  return[b.style?el('div',{class:'picker',role:'group','aria-label':'Kind of video'},videoBots().map(x=>el('button',{'aria-pressed':String(x===b),onclick:()=>{S.bot=x.id;draw()}},x.name))):null,
+    el('h3',{},b.name),el('p',{class:'muted',style:'margin:4px 0 0'},b.job),
     el('dl',{},el('dt',{},'Status'),el('dd',{},botState(b)),el('dt',{},'Can'),el('dd',{},can.map(p=>P[p]).join('\n')),el('dt',{},'Cannot'),el('dd',{},not.map(p=>P[p]).join('\n')),
       el('dt',{},'Runs today'),el('dd',{},`${b.stats.runs_today} of ${s.daily_runs}`),el('dt',{},'AI cost this month'),el('dd',{},`${money(b.stats.cost)} of ${money(s.budget)} (estimate)`)),
     el('div',{class:'mini'},el('label',{},'Max runs per day',runs),el('label',{},'Max AI cost per month ($)',bud),b.can_repeat?el('label',{},'New idea on its own every … days (0 = never)',every):null),
-    el('div',{class:'row'},el('button',{class:'btn go',onclick:()=>go('bots',{bot:b.id,run:null,node:null})},'Open bot'),
+    el('div',{class:'row'},el('button',{class:'btn go',onclick:()=>openBot(b.id)},b.style?'Open in Video maker':'Open bot'),
       el('button',{class:'btn',onclick:save(()=>({daily_runs:+runs.value,budget:+bud.value,every_days:+every.value}),'Settings saved')},'Save settings'),
       el('button',{class:'btn',onclick:save(()=>({paused:!s.paused}),s.paused?'Bot is on':'Bot is paused')},s.paused?'Turn on':'Pause'))]}
 
-// ---- bots: run one and watch it ----
-function botsView(){if(S.form)return[botForm(S.form)];const b=bot();
-  return[el('div',{class:'picker',role:'group','aria-label':'Choose a bot'},S.data.bots.map(x=>
-      el('button',{'aria-pressed':String(x.id===S.bot),onclick:()=>{S.bot=x.id;S.run=S.node=null;draw()}},x.name)),el('button',{onclick:()=>{S.form={};draw()}},'+ Add bot')),
-    el('div',{class:'head',style:'margin:0'},el('div',{},el('h2',{},b.name),el('p',{class:'muted'},b.job)),b.custom?el('button',{class:'btn',onclick:()=>{S.form=b.custom;draw()}},'Edit bot'):null),
-    b.settings.paused?el('div',{class:'warn'},'This bot is paused. Turn it on from the Map.'):null,startForm(b),
-    el('div',{class:'canvas-wrap',id:'canvas'},canvas(b)),
-    el('div',{class:'legend'},Object.entries(KIND).map(([k,l])=>el('span',{style:`--k:var(--${k})`},el('i'),l))),
-    el('div',{class:'cols'},el('section',{class:'panel',id:'detail'},detail(b)),el('section',{class:'panel',id:'runs'},runsList()))]}
-function startForm(b){return el('form',{id:'start',onsubmit:safe(async e=>{e.preventDefault();
-    const vals=Object.fromEntries(new FormData(e.target)),r=await W(`bots/${b.id}/run`,{inputs:vals});await openRun(r.id);
-    for(const i of b.inputs){const x=$(`#start [name=${i.key}]`);if(x)x.value=vals[i.key]}})},
-  b.inputs.map(field),
-  el('button',{class:'btn go',disabled:b.settings.paused},'Run bot'))}
+// ---- bots: start one, then watch the run ----
+function botsView(){if(S.form)return[botForm(S.form)];if(S.run)return runView();const b=bot();
+  return[page('Bots','Each bot has one job. Everything about videos is in the Video maker.',el('button',{class:'btn',onclick:()=>{S.form={};draw()}},'Add bot')),
+    el('div',{class:'picker',role:'group','aria-label':'Choose a bot'},S.data.bots.filter(x=>!x.style).map(x=>
+      el('button',{'aria-pressed':String(x.id===S.bot),onclick:()=>{S.bot=x.id;S.node=null;draw()}},x.name))),
+    el('section',{class:'panel',style:'margin-bottom:18px'},el('div',{class:'head',style:'margin:0'},el('div',{},el('h3',{},b.name),el('p',{class:'muted'},b.job)),b.custom?el('button',{class:'btn',onclick:()=>{S.form=b.custom;draw()}},'Edit bot'):null),
+      paused(b),startForm(b)),steps(),below(b)]}
+const paused=b=>b.settings.paused?el('div',{class:'warn'},'This bot is paused. Turn it on from the Map.'):null;
+const steps=()=>[el('div',{class:'canvas-wrap',id:'canvas'}),el('div',{class:'legend'},Object.entries(KIND).map(([k,l])=>el('span',{style:`--k:var(--${k})`},el('i'),l)))];
+const below=b=>el('div',{class:'cols'},el('section',{class:'panel',id:'detail'},detail(b)),el('section',{class:'panel',id:'runs'},runsList()));
+function runView(){const b=bot();return[el('section',{class:'runhead',id:'runhead'},runHead(S.run,b)),steps(),below(b)]}
+// The head of a run: its number, which bot it is, its state and the step it is at. r can also be a row of the list, while the run is still loading.
+function runHead(r,b,opening){const ok=r.status==='done',n=b?.nodes.length||r.total||1;
+  return[el('div',{class:'top'},el('span',{class:'big'},'#'+r.id),el('div',{},el('h2',{},b?.name||'Run'),el('p',{class:'muted'},[r.title,r.created&&'started '+when(r.created)].filter(Boolean).join(' · '))),
+      opening?el('span',{class:'pill running',role:'status'},el('span',{class:'spin'}),'Opening…'):el('span',{class:'pill '+r.status,role:'status'},r.status==='running'?el('span',{class:'spin'}):null,r.status==='waiting'?'Waiting for you':STATUS[r.status]),
+      el('button',{class:'btn','data-k':'new',onclick:()=>openBot(r.bot||S.bot)},b?.style?'New video':'New run')),
+    r.step?[el('div',{class:'meter '+r.status},el('i',{style:`width:${Math.round((ok?n:r.at-1)/n*100)}%`})),el('p',{},ok?`All ${n} steps are finished`:[el('b',{},`Step ${r.at} of ${n}: `),r.step])]:null].flat()}
+function prefill(form,vals){for(const[k,v]of Object.entries(vals||{})){const x=form.elements[k];if(!x)continue;const old=x.value;x.value=v;if(x.tagName==='SELECT'&&x.selectedIndex<0)x.value=old}return form}
+async function startRun(b,vals){const r=await W(`bots/${b.id}/run`,{inputs:vals});S.last[b.id]=vals;S.bot=b.id;await openRun(r.id,b);toast(`Run #${r.id} started`)}
+function startForm(b){return prefill(el('form',{id:'start',onsubmit:safe(async e=>{e.preventDefault();await startRun(b,Object.fromEntries(new FormData(e.target)))})},
+  b.inputs.map(field),el('button',{class:'btn go',disabled:b.settings.paused},'Run bot')),S.last[b.id])}
 // One input of a start form. An option is a value, or [value, what you read].
 function field(i){return el('label',{class:i.type==='text'&&'wide'},i.label,
     i.type==='product'?el('select',{name:i.key},S.data.products.map(p=>el('option',{value:p.sku,selected:p.sku===i.default},p.name+(p.sample?' (example)':'')))):
     i.type==='select'?el('select',{name:i.key},i.options.map(o=>Array.isArray(o)?el('option',{value:o[0]},o[1]):el('option',{},o))):
     i.type==='text'?el('textarea',{name:i.key,required:true,maxlength:4000}):el('input',{name:i.key,required:!i.optional,maxlength:i.optional?300:60}))}
-// ---- create ad: the type of ad, then the product, then the few choices this type has ----
-const adTypes=()=>S.data.bots.flatMap(b=>(b.ad_types||[]).map(t=>({...t,bot:b,key:b.id+'/'+t.id})));
-function createView(){const all=adTypes(),t=all.find(x=>x.key===S.ad)||all[0];if(!t)return[page('Create ad','This workspace has no ads.')];
-  const kind=el('select',{onchange:e=>{S.ad=e.target.value;S.adProduct=form.product_id?.value;draw()}},all.map(x=>el('option',{value:x.key,selected:x===t},x.label)));
-  const form=el('form',{class:'panel card',onsubmit:safe(async e=>{e.preventDefault();
-      const r=await W(`bots/${t.bot.id}/run`,{inputs:{...t.set,...Object.fromEntries(new FormData(form))}});S.ad=t.key;await openRun(r.id);toast('Started')})},
-    el('label',{},'1. Type of ad',kind),el('p',{class:'muted',style:'margin:6px 0 0'},t.about),
-    t.products.length?el('label',{},'2. Product',el('select',{name:'product_id'},t.products.map(([id,name])=>el('option',{value:id,selected:id===S.adProduct},name)))):
-      el('div',{class:'warn'},'No product fits this type of ad yet. It needs at least 2 real photos. ',el('button',{class:'link',type:'button',onclick:()=>go('catalog')},'Open Catalog')),
-    el('p',{style:'margin:16px 0 0'},el('b',{},'3. Details')),el('div',{class:'grid',style:'margin-top:0'},t.bot.inputs.filter(i=>t.ask.includes(i.key)).map(field)),
-    el('p',{class:'muted'},S.sys.host.live_media?(t.cost==null?'The chosen video model is not offered any more. Choose another one on the Settings page.':`About ${money(t.cost)} for the whole ad, a little more if a shot is made again.`)+' You approve the plan before anything is paid.':'Free test with placeholders: nothing is paid.'),
-    t.bot.settings.paused?el('div',{class:'warn'},'This bot is paused. Turn it on from the Map.'):null,
-    el('div',{class:'row'},el('button',{class:'btn go',disabled:t.bot.settings.paused||!t.products.length},'Create ad')));
-  return[page('Create ad','Choose the type of ad and the product. The app prepares everything and asks you at each step.'),form]}
+// ---- video maker: the kind of video, then the product, then the few choices this kind has ----
+function videoView(){if(S.run)return runView();const b=bot();if(!b.style)return[page('Video maker','This workspace makes no videos.')];
+  return[page('Video maker','Choose the kind of video. The app prepares everything and asks you at each step.'),
+    el('div',{class:'types',role:'group','aria-label':'Kind of video'},videoBots().map(x=>el('button',{'data-k':'kind'+x.id,'aria-pressed':String(x===b),onclick:()=>{S.bot=x.id;S.node=null;draw();$(`[data-k="kind${x.id}"]`).focus({preventScroll:true})}},el('b',{},x.name),el('span',{},x.job),x.settings.paused?el('span',{class:'st blocked'},'Paused'):null))),
+    el('div',{class:'cols',style:'margin-bottom:22px'},videoForm(b),el('section',{class:'panel',id:'runs'},runsList())),
+    el('h3',{style:'margin-bottom:10px'},`The ${b.nodes.length} steps of this video`),steps(),el('section',{class:'panel',id:'detail'},detail(b))]}
+// What you can choose for one kind of video. "Next in turn" stands in the list of stories if the bot can choose on its own.
+function choices(b){const auto=b.inputs.find(i=>i.options?.includes('next in turn')),product=b.inputs.find(i=>i.key==='product_id');
+  return[...b.ad_types,...(auto&&b.ad_types.length?[{id:'auto',label:'Next in turn (the app chooses)',about:'The app takes the next story in turn. You can still choose the product.',set:{[auto.key]:'next in turn'},ask:b.inputs.filter(i=>i!==auto&&i!==product).map(i=>i.key),products:product?.options||[]}]:[])]}
+function videoForm(b){const all=choices(b),t=all.find(x=>x.id===S.ad)||all[0],live=S.sys.host.live_media;
+  const kind=all.length>1?el('select',{onchange:e=>{S.last[b.id]={...S.last[b.id],...Object.fromEntries(new FormData(form))};S.ad=e.target.value;draw()}},all.map(x=>el('option',{value:x.id,selected:x===t},x.label))):null;
+  const form=el('form',{class:'panel card',onsubmit:safe(async e=>{e.preventDefault();await startRun(b,{...t?.set,...Object.fromEntries(new FormData(form))})})},el('h3',{},b.name),
+    kind?el('label',{},'Story',kind):null,t?el('p',{class:'muted',style:'margin:6px 0 0'},t.about):null,
+    !t?null:t.products.length?el('label',{},'Product',el('select',{name:'product_id'},t.products.map(([id,name])=>el('option',{value:id},name)))):
+      el('div',{class:'warn'},'No product fits this kind of video yet. It needs at least 2 real photos. ',el('button',{class:'link',type:'button',onclick:()=>go('catalog')},'Open Catalog')),
+    el('div',{class:'grid'},b.inputs.filter(i=>!t||t.ask.includes(i.key)).map(field)),
+    el('p',{class:'muted'},!live?'Free test with placeholders: nothing is paid.':(t?.cost===null?'The chosen video model is not offered any more. Choose another one on the Settings page. ':t?.cost?`About ${money(t.cost)} for the whole video, a little more if a shot is made again. `:'')+'You approve the plan before anything is paid.'),
+    paused(b),el('div',{class:'row'},el('button',{class:'btn go',disabled:b.settings.paused||t&&!t.products.length},'Create video')));
+  return prefill(form,S.last[b.id])}
 const HH=78,RY=96;
-function canvas(b){const cols=Math.max(...b.nodes.map(n=>n.col))+1,wide=cols>7,NW=wide?122:140,GX=wide?16:36,P=wide?14:24,rows=Math.max(...b.nodes.map(n=>n.row)),w=P*2+cols*NW+(cols-1)*GX,h=P*2+RY*rows+HH;
-  const pos=Object.fromEntries(b.nodes.map(n=>[n.id,{x:P+n.col*(NW+GX),y:P+n.row*RY}])),st=id=>S.run?.steps[id]?.status||'idle',svg=wires();
-  for(const e of b.edges){const[a,z]=e.split('>'),p=pos[a],q=pos[z],x1=p.x+NW,y1=p.y+HH/2,x2=q.x,y2=q.y+HH/2,m=x2-GX/2,r=Math.min(8,GX/2-1),s=y2>y1?r:-r;
-    const on=st(a)==='done'&&!['idle','skipped'].includes(st(z));
-    wire(svg,y1===y2?`M${x1} ${y1}H${x2}`:`M${x1} ${y1}H${m-r}C${m} ${y1} ${m} ${y1} ${m} ${y1+s}V${y2-s}C${m} ${y2} ${m} ${y2} ${m+r} ${y2}H${x2}`,st(z)==='running'&&st(a)==='done'?'live':on?'on':'')}
-  return el('div',{class:'canvas'+(wide?' wide':''),style:`width:${w}px;height:${h}px`},svg,b.nodes.map(n=>
-    el('button',{class:'node '+st(n.id),'data-n':n.id,'aria-pressed':String(S.node===n.id),style:`left:${pos[n.id].x}px;top:${pos[n.id].y}px;--k:var(--${n.kind})`,
-      onclick:()=>{S.node=n.id;refreshRun()}},el('span',{class:'kind'},KIND[n.kind]),el('span',{class:'state'},STATUS[st(n.id)]),el('b',{},n.label))))}
+// The steps from left to right. When the page is full they go on in the next line, so all of them are always visible.
+function canvas(b,W){const all=Math.max(...b.nodes.map(n=>n.col))+1,P=18,GX=26,GAP=36,MIN=(W-2*P+GX)/all-GX>=120?120:138,most=Math.min(all,Math.max(1,Math.floor((W-2*P+GX)/(MIN+GX)))),lines=Math.ceil(all/most),per=Math.ceil(all/lines),NW=Math.min(200,Math.floor((W-2*P-(per-1)*GX)/per));
+  const top=[],low=[],line=n=>Math.floor(n.col/per);let y=P;
+  for(let k=0;k<lines;k++){const rows=b.nodes.filter(n=>line(n)===k).map(n=>n.row);low[k]=Math.min(...rows);top[k]=y;y+=(Math.max(...rows)-low[k])*RY+HH+GAP}
+  const pos=Object.fromEntries(b.nodes.map(n=>[n.id,{k:line(n),x:P+n.col%per*(NW+GX),y:top[line(n)]+(n.row-low[line(n)])*RY}])),st=id=>S.run?.steps[id]?.status||'idle',svg=wires();
+  const path=pts=>pts.map(([x,y],i)=>{if(!i)return`M${x} ${y}`;const c=pts[i+1],a=pts[i-1];if(!c)return`L${x} ${y}`;
+    const la=Math.hypot(x-a[0],y-a[1]),lc=Math.hypot(c[0]-x,c[1]-y),r=Math.min(8,la/2,lc/2);return la&&lc?`L${x-(x-a[0])/la*r} ${y-(y-a[1])/la*r}Q${x} ${y} ${x+(c[0]-x)/lc*r} ${y+(c[1]-y)/lc*r}`:`L${x} ${y}`}).join('');
+  for(const e of b.edges){const[a,z]=e.split('>'),p=pos[a],q=pos[z],x1=p.x+NW,y1=p.y+HH/2,x2=q.x,y2=q.y+HH/2,m=x2-GX/2,on=st(a)==='done'&&!['idle','skipped'].includes(st(z)),g=top[q.k]-GAP/2;
+    wire(svg,path(p.k!==q.k?[[x1,y1],[x1+GX/2,y1],[x1+GX/2,g],[m,g],[m,y2],[x2,y2]]:y1===y2?[[x1,y1],[x2,y2]]:[[x1,y1],[m,y1],[m,y2],[x2,y2]]),st(z)==='running'&&st(a)==='done'?'live':on?'on':'')}
+  const mark={done:'✓',skipped:'–'};
+  return el('div',{class:'canvas',style:`width:${2*P+per*NW+(per-1)*GX}px;height:${y-GAP+P}px`},svg,b.nodes.map((n,i)=>{const s=st(n.id);return el('button',{class:'node '+s,'data-k':n.id,'aria-pressed':String(S.node===n.id),'aria-label':`Step ${i+1}, ${KIND[n.kind]}: ${n.label}. ${STATUS[s]}`,title:n.text,
+      style:`left:${pos[n.id].x}px;top:${pos[n.id].y}px;width:${NW}px;height:${HH}px;--k:var(--${n.kind})`,onclick:()=>{S.node=n.id;S.pin=true;refreshRun()}},
+    el('span',{class:'kind'},`${i+1} · ${KIND[n.kind]}`),el('span',{class:'state'},s==='running'?el('span',{class:'spin'}):mark[s]||STATUS[s]),el('b',{},n.label))}))}
+let painted=0;function paintSteps(){const w=$('#canvas');if(!w)return;painted=w.clientWidth;swap(w,[canvas(bot(),painted)])}
+const sizes=new ResizeObserver(()=>{if($('#canvas')&&$('#canvas').clientWidth!==painted)paintSteps()});
 const src=f=>`/api/ws/${S.ws}/files/${f}`;
 const shot=f=>f.endsWith('.mp4')?el('video',{class:'shot',controls:true,playsinline:true,preload:'metadata',src:src(f)}):f.endsWith('.wav')?el('audio',{controls:true,preload:'none',src:src(f)}):el('img',{class:'shot',alt:'Created picture',src:src(f)});
 const img=svg=>el('img',{class:'proof',alt:'Layout preview of the engraving text',src:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)});
 function detail(b){
   if(S.run?.status==='waiting'&&(!S.node||S.run.steps[S.node]?.status==='waiting'))return approval(S.run);
   const n=b.nodes.find(x=>x.id===S.node);
-  if(!n)return[el('h3',{},'What happens in each step'),el('p',{class:'muted',style:'margin:6px 0 0'},'Press Run bot to watch it work, or select a step to read about it.')];
+  if(!n)return[el('h3',{},'What happens in each step'),el('p',{class:'muted',style:'margin:6px 0 0'},'Select a step to read what it does.')];
   const s=S.run?.steps[n.id],o=s?.output;
   return[el('h3',{},n.label),el('p',{class:'muted',style:'margin:4px 0 0'},n.text),
     s&&s.status!=='idle'?el('dl',{},el('dt',{},'Status'),el('dd',{},STATUS[s.status]),
@@ -273,17 +379,28 @@ function detail(b){
       Object.entries(S.run.retry_settable||{}).flatMap(([k,vals])=>vals.filter(v=>v!==S.run.ctx[k]).map(v=>el('button',{class:'btn',onclick:safe(async()=>{await W(`runs/${S.run.id}/retry`,{set:{[k]:v}});await openRun(S.run.id)})},`Try again with ${k.replace('_',' ')}: ${v}`)))):null,
     S.run?.ctx.child?el('div',{class:'row'},el('button',{class:'btn go',onclick:safe(()=>openRun(S.run.ctx.child))},'Watch that bot')):null].filter(Boolean)}
 const botName=id=>bot(id)?.name||id;
-function runsList(){return[el('h3',{},'Recent runs'),S.data.runs.length?el('ul',{class:'runs'},S.data.runs.slice(0,9).map(r=>
-  el('li',{},el('button',{'aria-pressed':String(S.run?.id===r.id),onclick:safe(()=>openRun(r.id))},el('span',{},botName(r.bot)+': '+r.title,el('span',{class:'when'},'#'+r.id+', started '+when(r.created)),r.why?el('span',{class:'badge bad'},r.why):null),el('span',{class:'st '+r.status},STATUS[r.status]))))):el('p',{class:'muted'},'Nothing has run yet.')]}
-function refreshRun(){const b=bot(),w=$('#canvas');if(!w)return;const x=w.scrollLeft,a=document.activeElement?.dataset?.n;
-  w.replaceChildren(canvas(b));w.scrollLeft=x;if(a)w.querySelector(`[data-n="${a}"]`)?.focus();
-  $('#detail').replaceChildren(...detail(b));$('#runs').replaceChildren(...runsList())}
-async function openRun(id){S.run=await W('runs/'+id);S.bot=S.run.bot;S.node=Object.entries(S.run.steps).find(([,s])=>['blocked','failed'].includes(s.status))?.[0]||null;S.tab='bots';S.form=null;await load();draw();follow(S.ws,id)}
+function runsList(){const mine=S.data.runs.filter(r=>S.tab==='video'?tabOf(r.bot)==='video':S.tab==='bots'?tabOf(r.bot)==='bots':true).slice(0,9);
+  return[el('h3',{},S.tab==='video'?'Recent videos':'Recent runs'),mine.length?el('ul',{class:'runs'},mine.map(r=>
+  el('li',{},el('button',{'data-k':'run'+r.id,'aria-pressed':String(S.run?.id===r.id),onclick:safe(()=>openRun(r.id))},el('span',{},el('span',{class:'num'},'#'+r.id),' '+botName(r.bot)+': '+r.title,
+    el('span',{class:'when'},['running','waiting'].includes(r.status)?`Step ${r.at} of ${r.total}: ${r.step}`:'Started '+when(r.created)),r.why?el('span',{class:'badge bad'},r.why):null),el('span',{class:'st '+r.status},STATUS[r.status]))))):el('p',{class:'muted'},'Nothing has run yet.')]}
+function refreshRun(){const b=bot();if(!$('#canvas'))return;paintSteps();if(S.run){const row=S.data.runs.find(r=>r.id===S.run.id);if(row)for(const k of['status','at','total','step'])row[k]=S.run[k];
+    if($('#runhead'))swap($('#runhead'),runHead(S.run,b))}
+  swap($('#detail'),detail(b));swap($('#runs'),runsList());drawActive()}
+// Open a run: its number and name are on the screen at once, the content follows.
+async function openRun(id,known){const n=++visit,same=onBot()&&S.run?.id===id,row=S.data.runs.find(r=>r.id===id);
+  if(!same){Object.assign(S,{run:null,node:null,pin:false,form:null,edit:null,opening:id});if(row)S.bot=row.bot;S.tab=tabOf(S.bot);closeMenu();drawNav();drawActive();
+    $('#main').replaceChildren(...loading('',el('section',{class:'runhead'},runHead(row||{id},row?bot():known,true))));scrollTo(0,0)}
+  let run;try{[run]=await Promise.all([W('runs/'+id),load()])}catch(e){if(same)throw e;if(n===visit){S.opening=0;$('#main').replaceChildren(...broken(e,()=>openRun(id)))}return}
+  if(n!==visit)return;
+  Object.assign(S,{run,bot:run.bot,tab:tabOf(run.bot),form:null,opening:0,pin:false,node:Object.entries(run.steps).find(([,s])=>['blocked','failed'].includes(s.status))?.[0]||null});draw(!same);follow(S.ws,id)}
 const following=new Set();
-async function follow(ws,id){const key=ws+id,mine=()=>S.ws===ws&&S.run?.id===id;if(following.has(key))return;following.add(key);
-  try{while(mine()&&S.run.status==='running'){await new Promise(r=>setTimeout(r,250));const r=await api(`ws/${ws}/runs/${id}`);if(!mine())return;
-      S.run=r;const cur=Object.entries(r.steps).findLast(([,s])=>!['idle','skipped'].includes(s.status));S.node=r.status==='waiting'?null:cur?.[0];
-      if(r.status!=='running'){await load();drawNav()}if(S.tab==='bots'&&!S.form)refreshRun()}}
+async function follow(ws,id){const key=ws+id,mine=()=>S.ws===ws&&S.run?.id===id;if(following.has(key))return;following.add(key);let lost=0;
+  try{while(mine()&&S.run.status==='running'){await new Promise(r=>setTimeout(r,500));if(!mine())return;let r;
+      try{r=await api(`ws/${ws}/runs/${id}`,null,true);lost=0}catch(e){if(++lost>5)throw e;continue}
+      if(!mine())return;if(JSON.stringify(r)===JSON.stringify(S.run))continue; // nothing new: leave the page alone
+      S.run=r;if(r.status==='waiting')S.pin=false;
+      if(!S.pin){const cur=Object.entries(r.steps).findLast(([,s])=>!['idle','skipped'].includes(s.status));S.node=r.status==='waiting'?null:cur?.[0]}
+      if(r.status!=='running'){await load(true);if(!mine())return;drawNav()}if(onBot()&&!S.form)refreshRun()}}
   catch(e){toast(e.message,true)}finally{following.delete(key)}}
 function botForm(b){return el('form',{class:'panel card',onsubmit:safe(async e=>{e.preventDefault();
     const r=await W('bots',{...Object.fromEntries(new FormData(e.target)),id:b.id||''});await go('bots',{bot:r.id,run:null,node:null});toast('Saved')})},
@@ -301,17 +418,20 @@ function newWorkspace(){return[el('form',{class:'panel card',onsubmit:safe(async
 // ---- approvals, outbox, products ----
 function approval(run){const[id,s]=Object.entries(run.steps).find(([,s])=>s.status==='waiting'),o=s.output,n=bot(run.bot).nodes.find(x=>x.id===id);
   const form=el('form',{class:'card',onsubmit:e=>{e.preventDefault();send(true)}},
-    el('h3',{},n.label),el('p',{class:'muted',style:'margin:2px 0 0'},botName(run.bot)+': '+run.title),o.context&&o.context!==run.title?el('p',{class:'quote'},o.context):null,
+    el('h3',{},n.label),el('p',{class:'muted',style:'margin:2px 0 0'},onBot()?run.title:[el('button',{class:'link',type:'button',onclick:safe(()=>openRun(run.id))},'Open run #'+run.id),` · ${botName(run.bot)}: ${run.title}`]),o.context&&o.context!==run.title?el('p',{class:'quote'},o.context):null,
     o.warnings?.length?el('div',{class:'warn'},o.warnings.map(w=>el('div',{},w))):null,o.svg?img(o.svg):null,
     o.copy?el('div',{class:'row'},el('a',{class:'btn',href:o.link[1],target:'_blank',rel:'noopener'},o.link[0]),o.copy.map(([l,t])=>el('button',{class:'btn',type:'button',onclick:safe(async()=>{await navigator.clipboard.writeText(t);toast('Copied')})},l))):null,
-    o.upload?el('label',{},'Your clip (MP4)',el('input',{type:'file',accept:'video/mp4',onchange:safe(async e=>{const f=e.target.files[0];if(!f)return;toast('Adding the clip…');await upload(`runs/${run.id}/clip`,f);if(S.tab==='bots')await openRun(run.id);else{await load();draw()}toast('Clip added. Now press Approve.')})})):null,
+    o.upload?el('label',{},'Your clip (MP4)',el('input',{type:'file',accept:'video/mp4',onchange:safe(async e=>{const f=e.target.files[0];if(!f)return;toast('Adding the clip…');await upload(`runs/${run.id}/clip`,f);await after(run.id);toast('Clip added. Now press Approve.')})})):null,
     o.file?shot(o.file):null,o.can_edit?el('div',{class:'row'},el('button',{class:'btn go',type:'button',onclick:safe(async()=>{S.vid=run.id;S.ver=null;await go('videos')})},'Edit this video: texts, cuts, voice, music')):null,o.board?board(run,o.board):null,
     o.fields.map(x=>el('label',{},x.label,x.options?el('select',{name:x.key},x.options.map(v=>el('option',{value:v,selected:v===x.value},x.labels?.[v]||v))):
       x.long?el('textarea',{name:x.key,required:!x.optional,rows:Math.min(9,x.value.split('\n').reduce((a,l)=>a+Math.max(1,Math.ceil(l.length/90)),0)+1),value:x.value}):el('input',{name:x.key,required:!x.optional,value:x.value}))),
     el('div',{class:'row'},el('button',{class:'btn go'},'Approve'),el('button',{class:'btn',type:'button',onclick:()=>send(false)},'Reject'),o.redo?el('button',{class:'btn',type:'button',onclick:()=>send(false,true)},o.redo.label):null));
-  const send=safe(async(ok,redo)=>{await W(`runs/${run.id}/decision`,{approve:ok,redo:!!redo,edits:Object.fromEntries(new FormData(form))});
-    if(S.tab==='bots')await openRun(run.id);else{toast(redo?'Working on a new one':ok?'Approved':'Rejected');await new Promise(r=>setTimeout(r,300));await load();draw()}});
+  const send=safe(async(ok,redo)=>{if(form.classList.contains('busy'))return;form.classList.add('busy');try{
+    await W(`runs/${run.id}/decision`,{approve:ok,redo:!!redo,edits:Object.fromEntries(new FormData(form))});
+    toast(`Run #${run.id}: `+(redo?'working on a new one':ok?'approved':'rejected'));if(!onBot())await new Promise(r=>setTimeout(r,300));await after(run.id)}finally{form.classList.remove('busy')}});
   return[form]}
+// After a change to a run: show it again, but only if you are still looking at it.
+async function after(id){if(onBot()){if(S.run?.id===id)await openRun(id)}else if(S.tab==='approvals'){const n=visit;await load();if(n===visit)draw()}}
 // A board shows one card per item (a scene picture, a voice line, a clip), each with its own buttons.
 const KIND_LABEL={picture:'Picture',voice:'Voice',clip:'Clip'};
 function board(run,items){return el('div',{class:'board'},items.map(it=>boardItem(run,it)))}
@@ -338,8 +458,8 @@ function boardItem(run,it){const busy=run.busy?.[it.id],off=!!busy,has=a=>it.act
       has('approve')?el('button',{class:'btn'+(it.approved?'':' go'),type:'button',disabled:off,onclick:()=>doIt('approve',{approved:!it.approved,what:it.kind})()},it.approved?'Undo approval':'Approve'):null,
       has('regenerate')?el('button',{class:'btn',type:'button',disabled:off,onclick:()=>doIt('regenerate',it.kind==='clip'?{what:'clip',motion:motion.value,model:model?.value}:{prompt:prompt.value})()},'Make again'):null,
       has('line')?el('button',{class:'btn',type:'button',disabled:off,onclick:()=>doIt('line',{text:line.value})()},'Speak again'):null))}
-async function settleRun(id){for(let i=0;i<1800;i++){const r=await W('runs/'+id);if(r.status!=='running'&&!Object.keys(r.busy).length)break;await new Promise(x=>setTimeout(x,700))}
-  if(S.tab==='bots')await openRun(id);else{await load();draw()}}
+async function settleRun(id){for(let i=0;i<1800;i++){const r=await W('runs/'+id,null,true);if(r.status!=='running'&&!Object.keys(r.busy).length)break;await new Promise(x=>setTimeout(x,700))}
+  await after(id)}
 function approvalsView(){const w=S.data.waiting;return[page('Approvals','Nothing reaches the outbox until you approve it.'),
   w.length?el('div',{class:'stack'},w.map(r=>el('section',{class:'panel'},approval(r)))):el('p',{class:'panel muted'},'Nothing is waiting for you.')]}
 async function upload(path,file){const r=await fetch(`/api/ws/${S.ws}/${path}`,{method:'POST',headers:{'X-App':'1','Content-Type':'application/octet-stream'},body:file}),j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.detail||'The file could not be added.');return j}
@@ -583,7 +703,7 @@ function comparison(c){return el('section',{class:'panel'},el('h3',{},when(c.cre
     r.status==='done'?el('div',{class:'row'},slot,el('button',{class:'btn',onclick:safe(async()=>{await saveDefault(slot.value,o.id,o.resolution);S.models=await W('models');await quoteCompare();toast('This model is now the default')})},'Use this model as default')):null)})))}
 let watching=false;
 async function followCompare(){if(watching)return;watching=true;try{while(S.tab==='compare'&&S.cmp.some(c=>c.results.some(r=>r.status==='running'))){await new Promise(r=>setTimeout(r,2000));
-  if(S.tab!=='compare')break;const now=(await W('compare')).comparisons;if(JSON.stringify(now)!==JSON.stringify(S.cmp)){S.cmp=now;draw()}}}catch(e){toast(e.message,true)}finally{watching=false}}
+  if(S.tab!=='compare')break;const now=(await W('compare',null,true)).comparisons;if(JSON.stringify(now)!==JSON.stringify(S.cmp)){S.cmp=now;draw()}}}catch(e){toast(e.message,true)}finally{watching=false}}
 
 // ---- system: where it runs and what it uses ----
 const ago=s=>s<90?s+' seconds':s<5400?Math.round(s/60)+' minutes':s<172800?Math.round(s/3600)+' hours':Math.round(s/86400)+' days';
@@ -604,12 +724,18 @@ function systemView(){const h=S.sys.host,all=S.sys.workspaces,bs=all.flatMap(w=>
       [b.name,w.name,botState(b),`${b.stats.runs_today} of ${b.settings.daily_runs}`,b.stats.tokens.toLocaleString('en'),`${money(b.stats.cost)} of ${money(b.settings.budget)}`])))),
     el('section',{class:'panel'},el('h3',{},'Data'),el('p',{class:'muted',style:'margin:4px 0 0'},'Each workspace has its own file in the data folder. Back up that folder, but leave out keys.env: it holds your encrypted keys. Type the keys again instead.'),
       table([['Workspace'],['File'],['Size','n']],all.map(w=>[w.name,'data/'+w.file,w.size_kb+' KB']))))]}
-$('#ws').addEventListener('change',e=>{const v=e.target.value;if(v)go(['system','products','catalog','music','experiments','compare','settings'].includes(S.tab)?'map':S.tab,{ws:v,bot:'manager',run:null,node:null});else{S.tab='newws';draw();e.target.value=S.ws}});
-setInterval(async()=>{if(S.tab!=='map'||document.hidden||$('#main').contains(document.activeElement)&&document.activeElement.matches('input'))return;
-  const before=JSON.stringify(S.data);try{await load()}catch{return}if(S.tab==='map'&&JSON.stringify(S.data)!==before)draw()},2000);
+$('#ws').addEventListener('change',e=>{const v=e.target.value;if(v)go(['video','system','products','catalog','music','experiments','compare','settings'].includes(S.tab)?'map':S.tab,{ws:v,bot:'manager'});else{visit++;Object.assign(S,{tab:'newws',run:null});closeMenu();draw(true);e.target.value=S.ws}});
+$('#menu').addEventListener('click',()=>$('#menu').setAttribute('aria-expanded',String($('#side').classList.toggle('open'))));
+// Keep the strip, the counts and the lists fresh: every 3 seconds while something runs, else every 12.
+let beat=0,asking=false;
+setInterval(async()=>{if(document.hidden||asking||!S.data||S.opening||beat++%4&&!S.data.runs.some(r=>r.status==='running'))return;asking=true;
+  try{const ws=S.ws,n=visit,now=(await W('runs',null,true)).runs;if(ws!==S.ws||n!==visit||JSON.stringify(now)===JSON.stringify(S.data.runs))return;
+    const fresh=await W('',null,true);if(ws!==S.ws||n!==visit)return;S.data=fresh;drawNav();drawActive();if($('#runs'))swap($('#runs'),runsList());
+    if(S.tab==='map'&&!($('#main').contains(document.activeElement)&&document.activeElement.matches('input')))draw()}
+  catch{}finally{asking=false}},3000);
 // The editor comes back to the video it was opened from.
 const from=new URLSearchParams(location.search);if(from.get('video')){Object.assign(S,{tab:'videos',ws:from.get('ws'),vid:+from.get('video')});history.replaceState(null,'','/')}
-load().then(draw).catch(e=>toast(e.message,true));
+$('#main').replaceChildren(...loading('Loading…'));go(S.tab);
 </script>
 </body>
 </html>

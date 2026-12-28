@@ -1,4 +1,4 @@
-"""brand_ad: the page "Create ad", the plan and its prompts for every kind of product, a free test ad and the paid path with stand-ins."""
+"""brand_ad: the page "Video maker", the plan and its prompts for every kind of product, a free test ad and the paid path with stand-ins."""
 import copy
 import io
 

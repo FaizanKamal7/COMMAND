@@ -320,6 +320,16 @@ def why(run: dict) -> str:
     return str(out.get("Stopped") or out.get("Error") or "")
 
 
+def progress(run: dict, bot: dict | None) -> dict:
+    """Where a run is, for the lists and the head of the run page: step 5 of 17, and the name of that step."""
+    nodes = bot["nodes"] if bot else []
+    states = [run["steps"].get(n["id"], {}).get("status", "idle") for n in nodes]
+    at = next((i for i, s in enumerate(states) if s not in ("done", "skipped", "idle")), None)
+    if at is None:  # between two steps, or finished
+        at = next((i for i, s in enumerate(states) if s == "idle"), len(nodes) - 1)
+    return {"at": at + 1, "total": len(nodes), "step": nodes[at]["label"] if nodes else ""}
+
+
 def decide(ws, run_id: int, approve: bool, edits: dict[str, str], redo: bool = False) -> None:
     run = ws.store.run(run_id)
     if not run:

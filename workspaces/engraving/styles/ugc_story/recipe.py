@@ -975,7 +975,7 @@ def from_text(wish, t):
 
 
 def form(t) -> dict:
-    """What the start form and the page "Create ad" offer: the products, and every story as a type of ad."""
+    """What the start form and the page "Video maker" offer: the products, and every story as a type of ad."""
     products, types = usable(t), []
     for key in spec()["variants"]["template"]:
         x = spec()["templates"][key]

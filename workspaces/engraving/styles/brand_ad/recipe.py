@@ -62,7 +62,7 @@ def estimate(t, mode: str = "video", kind: str = "premium_gift") -> float:
 
 
 def form(t) -> dict:
-    """The choices of the start form, and the types of ad for the page "Create ad"."""
+    """The choices of the start form, and the types of ad for the page "Video maker"."""
     types, products = [], {}
     for key, x in spec()["types"].items():
         fits = [[p["id"], p["name"]] for p in usable(t, key)]

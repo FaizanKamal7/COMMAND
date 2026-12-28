@@ -314,7 +314,7 @@ def from_text(wish, t):
 
 
 BOT = dict(
-    id="videos", name="Video maker", job="Invents short TikTok stories and makes the video: idea, picture, movement and text on screen.",
+    id="videos", name="Single clip", job="Invents short TikTok stories and makes the video: idea, picture, movement and text on screen.",
     words="video videos tiktok clip reel short story romantic couple film", allow=["ai", "media", "profile", "products", "outbox"],
     defaults={"budget": 5.5}, can_repeat=True,
     inputs=[dict(key="how", label="How to make it", type="select", options=[AUTO, PHOTO]),
